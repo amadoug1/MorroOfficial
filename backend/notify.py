@@ -51,82 +51,229 @@ async def send_email(to: str, subject: str, body_html: str, reply_to: str = "") 
 
 
 # ---------- Templates ----------
+# Editorial style to match the site: black bands, IBM Plex Mono labels, Archivo headlines.
+# Table layout with inline styles so it renders in Gmail, Outlook and Apple Mail.
+
+INK = "#111111"
+MUTED = "#6B6B6B"
+RULE = "#E6E6E3"
+SANS = "'Archivo','Helvetica Neue',Helvetica,Arial,sans-serif"
+MONO = "'IBM Plex Mono','Helvetica Neue',Helvetica,Arial,sans-serif"
+
 
 def _e(v) -> str:
     return html.escape(str(v or ""))
 
 
-def _shell(title: str, inner: str) -> str:
+def _money(v) -> str:
+    return f"${(v or 0):,.2f}"
+
+
+def _abs(site: str, path: str) -> str:
+    """Absolute, email-sized image URL (the -640 variant for our own JPEGs)."""
+    if not path:
+        return ""
+    if path.startswith("http"):
+        return path
+    if path.startswith("/brand/") and path.endswith(".jpg") and not path.endswith("-640.jpg"):
+        path = path[:-4] + "-640.jpg"
+    return site + path
+
+
+def _label(text: str, color: str = MUTED) -> str:
+    return (f'<div style="font-family:{MONO};font-size:11px;letter-spacing:.16em;'
+            f'text-transform:uppercase;color:{color};line-height:1.4">{_e(text)}</div>')
+
+
+def _button(href: str, text: str) -> str:
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>'
+            f'<td align="center" bgcolor="{INK}" style="background:{INK}">'
+            f'<a href="{_e(href)}" style="display:block;padding:16px 20px;font-family:{MONO};font-size:12px;'
+            f'letter-spacing:.18em;color:#ffffff;text-decoration:none;text-transform:uppercase">{_e(text)}</a>'
+            f'</td></tr></table>')
+
+
+def _shell(preheader: str, band_label: str, inner: str) -> str:
     site = _cfg()["site"]
-    return f"""<!doctype html><html><body style="margin:0;background:#f4f4f2;padding:32px 12px;font-family:Helvetica,Arial,sans-serif;color:#111">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e4e0">
-<tr><td style="padding:28px 32px;border-bottom:1px solid #111;font-size:22px;letter-spacing:.18em;font-weight:700">MORRO</td></tr>
-<tr><td style="padding:32px">
-<p style="margin:0 0 20px;font-size:12px;letter-spacing:.16em;color:#777">{_e(title)}</p>
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>MORRO</title>
+<style>
+  @media (max-width:620px) {{
+    .px {{ padding-left:24px !important; padding-right:24px !important; }}
+    .col {{ display:block !important; width:100% !important; padding:0 0 22px !important; }}
+    .h1 {{ font-size:30px !important; }}
+  }}
+</style></head>
+<body style="margin:0;padding:0;background:#F2F2EF;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">{_e(preheader)}&#8202;&#847;&#8202;&#847;&#8202;&#847;&#8202;&#847;&#8202;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F2F2EF" style="background:#F2F2EF">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff">
+
+<tr><td align="center" bgcolor="{INK}" style="background:{INK};padding:34px 40px 28px" class="px">
+  <a href="{site}" style="text-decoration:none"><img src="{site}/brand/email/wordmark-white.png" width="168" alt="MORRO" style="display:block;width:168px;max-width:100%;height:auto;border:0;color:#ffffff;font-family:{SANS};font-size:26px;font-weight:800;letter-spacing:.2em"></a>
+  <div style="height:14px;line-height:14px">&nbsp;</div>
+  {_label(band_label, "#9A9A9A")}
+</td></tr>
+
+<tr><td style="padding:44px 48px 40px" class="px">
 {inner}
 </td></tr>
-<tr><td style="padding:20px 32px;border-top:1px solid #e4e4e0;font-size:11px;letter-spacing:.12em;color:#888">
-THE ART OF BECOMING · <a href="{site}" style="color:#888">{_e(site.replace('https://', ''))}</a></td></tr>
-</table></body></html>"""
+
+<tr><td bgcolor="{INK}" style="background:{INK};padding:30px 40px" class="px" align="center">
+  <img src="{site}/brand/email/mark-white.png" width="34" height="34" alt="" style="display:block;width:34px;height:34px;border:0;margin:0 auto 16px">
+  {_label("The art of becoming", "#FFFFFF")}
+  <div style="height:16px;line-height:16px">&nbsp;</div>
+  <div style="font-family:{MONO};font-size:11px;letter-spacing:.14em;line-height:2">
+    <a href="https://www.instagram.com/morroxxvl/" style="color:#A3A3A3;text-decoration:none">INSTAGRAM</a>
+    <span style="color:#555">&nbsp;&middot;&nbsp;</span>
+    <a href="{site}/shipping" style="color:#A3A3A3;text-decoration:none">SHIPPING</a>
+    <span style="color:#555">&nbsp;&middot;&nbsp;</span>
+    <a href="{site}/returns" style="color:#A3A3A3;text-decoration:none">RETURNS</a>
+    <span style="color:#555">&nbsp;&middot;&nbsp;</span>
+    <a href="{site}/client-services" style="color:#A3A3A3;text-decoration:none">CONTACT</a>
+  </div>
+  <div style="height:14px;line-height:14px">&nbsp;</div>
+  <div style="font-family:{MONO};font-size:10px;letter-spacing:.14em;color:#6B6B6B">&copy; 2026 MORRO &middot; MORROOFFICIAL.COM</div>
+</td></tr>
+
+</table></td></tr></table></body></html>"""
 
 
-def _items_table(order: dict) -> str:
-    rows = "".join(
-        f"""<tr><td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px">{_e(i.get('name'))}<br>
-<span style="font-size:12px;color:#777">{_e(i.get('color'))} / {_e(i.get('size'))} · QTY {_e(i.get('qty'))}</span></td>
-<td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;text-align:right;white-space:nowrap">${i.get('price', 0) * i.get('qty', 1):,.2f}</td></tr>"""
-        for i in order.get("items", [])
-    )
+def _progress(step: int) -> str:
+    cells = ""
+    for i, name in enumerate(["Confirmed", "Shipped", "Delivered"]):
+        on = i < step
+        cells += (f'<td width="33%" valign="top" style="padding-right:{6 if i < 2 else 0}px">'
+                  f'<div style="height:3px;line-height:3px;font-size:0;background:{INK if on else RULE}">&nbsp;</div>'
+                  f'<div style="padding-top:8px">{_label(name, INK if on else "#A3A3A3")}</div></td>')
+    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{cells}</tr></table>'
+
+
+def _items(order: dict) -> str:
+    site = _cfg()["site"]
+    rows = ""
+    for i in order.get("items", []):
+        img = _abs(site, i.get("image", ""))
+        thumb = (f'<img src="{_e(img)}" width="72" height="90" alt="" style="display:block;width:72px;height:90px;object-fit:cover;background:#EDEDEB;border:0">'
+                 if img else f'<div style="width:72px;height:90px;background:#EDEDEB"></div>')
+        rows += f"""<tr>
+<td width="72" valign="top" style="padding:18px 16px 18px 0;border-bottom:1px solid {RULE}">{thumb}</td>
+<td valign="top" style="padding:18px 0;border-bottom:1px solid {RULE}">
+  <div style="font-family:{SANS};font-size:15px;font-weight:700;color:{INK};line-height:1.35">{_e(i.get('name'))}</div>
+  <div style="height:6px;line-height:6px">&nbsp;</div>
+  {_label(f"{i.get('color', '')} / {i.get('size', '')} / Qty {i.get('qty', 1)}")}
+</td>
+<td valign="top" align="right" style="padding:18px 0;border-bottom:1px solid {RULE};font-family:{SANS};font-size:15px;color:{INK};white-space:nowrap">{_money(i.get('price', 0) * i.get('qty', 1))}</td>
+</tr>"""
+    return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid {INK}">{rows}</table>'
+
+
+def _totals(order: dict) -> str:
+    items_total = sum(i.get("price", 0) * i.get("qty", 1) for i in order.get("items", []))
     ship = order.get("shipping_fee")
-    ship_row = (
-        f'<tr><td style="padding:10px 0;font-size:13px;color:#555">Shipping</td>'
-        f'<td style="padding:10px 0;font-size:13px;text-align:right">${ship:,.2f}</td></tr>' if ship else ""
-    )
-    return f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}{ship_row}
-<tr><td style="padding:14px 0 0;font-size:14px;font-weight:700">Total</td>
-<td style="padding:14px 0 0;font-size:14px;font-weight:700;text-align:right">${order.get('amount', 0):,.2f} USD</td></tr></table>"""
+    line = lambda k, v, bold=False: (  # noqa: E731
+        f'<tr><td style="padding:{14 if bold else 6}px 0 0;font-family:{SANS};font-size:{16 if bold else 14}px;'
+        f'color:{INK if bold else MUTED};font-weight:{800 if bold else 400}">{k}</td>'
+        f'<td align="right" style="padding:{14 if bold else 6}px 0 0;font-family:{SANS};font-size:{16 if bold else 14}px;'
+        f'color:{INK};font-weight:{800 if bold else 400}">{v}</td></tr>')
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px">'
+            f'{line("Subtotal", _money(items_total))}'
+            f'{line("Shipping", _money(ship) if ship else "Free")}'
+            f'{line("Total", _money(order.get("amount")) + " USD", True)}</table>')
 
 
 def _address(order: dict) -> str:
     s = order.get("shipping") or {}
     a = s.get("address") or {}
-    lines = [s.get("name"), a.get("line1"), a.get("line2"),
+    lines = [s.get("name") or order.get("customer_name"), a.get("line1"), a.get("line2"),
              " ".join(x for x in [a.get("city"), a.get("state"), a.get("postal_code")] if x), a.get("country")]
     return "<br>".join(_e(x) for x in lines if x)
 
 
+def _two_col(left_label, left_html, right_label, right_html) -> str:
+    cell = lambda lbl, body, pad: (  # noqa: E731
+        f'<td class="col" width="50%" valign="top" style="padding:0 {pad}px 0 0">{_label(lbl)}'
+        f'<div style="height:8px;line-height:8px">&nbsp;</div>'
+        f'<div style="font-family:{SANS};font-size:14px;line-height:1.6;color:{INK}">{body}</div></td>')
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:34px"><tr>'
+            f'{cell(left_label, left_html, 20)}{cell(right_label, right_html, 0)}</tr></table>')
+
+
+def _date(iso: str) -> str:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).strftime("%b %-d, %Y")
+    except (ValueError, AttributeError):
+        return ""
+
+
 def customer_receipt(order: dict) -> tuple:
+    site = _cfg()["site"]
     num = order.get("order_number", "")
     first = (order.get("customer_name") or "").split(" ")[0]
-    inner = f"""<h1 style="margin:0 0 12px;font-size:24px">Thank you{', ' + _e(first) if first else ''}.</h1>
-<p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444">Your order <strong>{_e(num)}</strong> is confirmed.
-We'll email you again with tracking as soon as it ships.</p>
-{_items_table(order)}
-<p style="margin:28px 0 6px;font-size:12px;letter-spacing:.14em;color:#777">SHIPPING TO</p>
-<p style="margin:0;font-size:14px;line-height:1.6">{_address(order)}</p>
-<p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#555">Questions? Just reply to this email.</p>"""
-    return f"Your MORRO order {num} is confirmed", _shell(f"ORDER {num}", inner)
+    card = order.get("payment_method") or {}
+    pay = (f"{_e(card.get('brand', '').title())} &middot;&middot;&middot;&middot; {_e(card.get('last4'))}"
+           if card.get("last4") else "Paid securely with Stripe")
+    inner = f"""
+<div class="h1" style="font-family:{SANS};font-size:34px;font-weight:800;line-height:1.02;letter-spacing:-.01em;color:{INK};text-transform:uppercase">Welcome to the becoming{', ' + _e(first) if first else ''}.</div>
+<div style="height:16px;line-height:16px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:15px;line-height:1.65;color:#444">Your order is confirmed and being packed by hand. We'll email you again with tracking the moment it ships.</div>
+<div style="height:22px;line-height:22px">&nbsp;</div>
+{_label(f"Order {num}  ·  {_date(order.get('paid_at') or order.get('created_at', ''))}", INK)}
+<div style="height:26px;line-height:26px">&nbsp;</div>
+{_progress(1)}
+<div style="height:34px;line-height:34px">&nbsp;</div>
+{_items(order)}
+{_totals(order)}
+{_two_col("Shipping to", _address(order), "Payment", pay)}
+<div style="height:38px;line-height:38px">&nbsp;</div>
+{_button(site + "/lookbook", "Explore the lookbook")}
+<div style="height:26px;line-height:26px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:13px;line-height:1.6;color:{MUTED};text-align:center">Questions about your order? Reply to this email and we'll get back to you within 24 hours.</div>
+"""
+    return (f"Order {num} confirmed — welcome to the becoming",
+            _shell(f"Order {num} is confirmed. We'll send tracking when it ships.", "Order confirmed", inner))
 
 
 def owner_new_order(order: dict) -> tuple:
-    num = order.get("order_number", "")
     site = _cfg()["site"]
-    inner = f"""<h1 style="margin:0 0 12px;font-size:22px">New order — ${order.get('amount', 0):,.2f}</h1>
-<p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#444">
-{_e(order.get('customer_name'))} · {_e(order.get('customer_email'))}{' · ' + _e(order.get('customer_phone')) if order.get('customer_phone') else ''}</p>
-{_items_table(order)}
-<p style="margin:28px 0 6px;font-size:12px;letter-spacing:.14em;color:#777">SHIP TO</p>
-<p style="margin:0 0 28px;font-size:14px;line-height:1.6">{_address(order)}</p>
-<a href="{site}/admin?tab=orders" style="display:inline-block;background:#111;color:#fff;padding:14px 22px;font-size:12px;letter-spacing:.14em;text-decoration:none">OPEN IN STUDIO</a>"""
-    return f"New order {num} — ${order.get('amount', 0):,.2f}", _shell(f"ORDER {num}", inner)
+    num = order.get("order_number", "")
+    contact = "<br>".join(_e(x) for x in [order.get("customer_name"), order.get("customer_email"), order.get("customer_phone")] if x)
+    inner = f"""
+{_label(f"Order {num}", INK)}
+<div style="height:12px;line-height:12px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:34px;font-weight:800;line-height:1.02;color:{INK};text-transform:uppercase">New order &middot; {_money(order.get('amount'))}</div>
+<div style="height:14px;line-height:14px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:15px;line-height:1.65;color:#444">Paid and ready to pack. Ship it within 2–4 business days.</div>
+<div style="height:30px;line-height:30px">&nbsp;</div>
+{_items(order)}
+{_totals(order)}
+{_two_col("Ship to", _address(order), "Customer", contact)}
+<div style="height:38px;line-height:38px">&nbsp;</div>
+{_button(site + "/admin?tab=orders", "Open in Studio")}
+"""
+    return (f"New order {num} — {_money(order.get('amount'))}",
+            _shell(f"{order.get('customer_name', 'A customer')} ordered {len(order.get('items', []))} item(s).", "New order", inner))
 
 
 def owner_contact(msg: dict) -> tuple:
-    inner = f"""<h1 style="margin:0 0 12px;font-size:22px">{_e(msg.get('subject') or 'New message')}</h1>
-<p style="margin:0 0 20px;font-size:14px;color:#444">From {_e(msg.get('name'))} · {_e(msg.get('email'))}</p>
-<p style="margin:0;font-size:14px;line-height:1.7;white-space:pre-wrap">{_e(msg.get('message'))}</p>
-<p style="margin:24px 0 0;font-size:12px;color:#777">Reply to this email to answer them directly.</p>"""
-    return f"Website message: {msg.get('subject') or msg.get('name')}", _shell("CLIENT SERVICES", inner)
+    inner = f"""
+{_label(msg.get("subject") or "General", INK)}
+<div style="height:12px;line-height:12px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:30px;font-weight:800;line-height:1.05;color:{INK};text-transform:uppercase">Message from {_e(msg.get('name'))}</div>
+<div style="height:10px;line-height:10px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:14px;color:{MUTED}">{_e(msg.get('email'))}</div>
+<div style="height:28px;line-height:28px">&nbsp;</div>
+<div style="border-left:2px solid {INK};padding:4px 0 4px 18px;font-family:{SANS};font-size:15px;line-height:1.7;color:{INK};white-space:pre-wrap">{_e(msg.get('message'))}</div>
+<div style="height:30px;line-height:30px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:13px;line-height:1.6;color:{MUTED}">Reply to this email to answer {_e((msg.get('name') or '').split(' ')[0]) or 'them'} directly.</div>
+"""
+    return (f"Website message from {msg.get('name')}",
+            _shell((msg.get("message") or "")[:90], "Client services", inner))
 
 
 async def order_paid(order: dict):

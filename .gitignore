@@ -86,3 +86,6 @@ android-sdk/
 .env.*
 
 .atlas_url
+
+# Local key files
+.stripe_*

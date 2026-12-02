@@ -501,6 +501,15 @@ async def finalize_order(session) -> Optional[dict]:
     }
     if shipping:
         update["shipping"] = {"name": _get(shipping, "name", ""), "address": _plain(_get(shipping, "address"))}
+    pi_id = update.get("stripe_payment_intent_id")
+    if isinstance(pi_id, str):
+        try:  # card brand and last 4 for the receipt; skipped quietly if Stripe can't be reached
+            pi = await asyncio.to_thread(stripe.PaymentIntent.retrieve, pi_id, expand=["latest_charge"])
+            card = _get(_get(_get(pi, "latest_charge", {}), "payment_method_details", {}), "card", {})
+            if _get(card, "last4"):
+                update["payment_method"] = {"brand": _get(card, "brand", ""), "last4": _get(card, "last4")}
+        except Exception:  # noqa: BLE001
+            pass
     update = {k: v for k, v in update.items() if v is not None}
     sid = _get(session, "id")
     await db.orders.update_one({"session_id": sid}, {"$set": update})
