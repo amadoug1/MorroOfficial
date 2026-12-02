@@ -581,7 +581,7 @@ async def seed_products():
         return
     doc = {
         "slug": "mxxvi-hoodie",
-        "name": "“MXXVI” Hoodie",
+        "name": "Morro Archive Hoodie",
         "category": "sweatshirts",
         "price": 75.0,
         "description": "Sun-faded black wash with distressed hood and cuffs. Oversized MXXVI chest print, circle M on the sleeve, kangaroo pocket. [Add fabric and weight from the maker.]",
@@ -596,7 +596,7 @@ async def seed_products():
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.products.insert_one(doc)
-    logger.info("Seeded MXXVI Hoodie")
+    logger.info("Seeded Morro Archive Hoodie")
 
 
 @app.on_event("startup")

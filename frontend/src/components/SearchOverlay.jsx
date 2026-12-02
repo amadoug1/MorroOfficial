@@ -5,7 +5,7 @@ import { srcSet } from "@/lib/img";
 
 const RECOMMENDED = [
   ["Drop 01", "/shop?collection=drop-1"],
-  ["“MXXVI” Hoodie", "/product/mxxvi-hoodie"],
+  ["Morro Archive Hoodie", "/product/mxxvi-hoodie"],
 ];
 
 export function SearchOverlay() {

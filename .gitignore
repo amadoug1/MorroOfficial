@@ -84,3 +84,5 @@ android-sdk/
 *.env
 **/.env
 .env.*
+
+.atlas_url

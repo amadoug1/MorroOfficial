@@ -36,7 +36,7 @@ export function Hero({ product }) {
           </div>
         </div>
         <p className="t-mono-xs mt-[50px] hidden md:block" style={{ color: "var(--muted)" }}>
-          001 — “MXXVI” HOODIE · FADED BLACK · LOOKS 01—14
+          001 — MORRO ARCHIVE HOODIE · FADED BLACK · LOOKS 01—14
         </p>
       </div>
       <div className="flex-1 overflow-hidden" style={{ background: "var(--flatlay)", height: "clamp(480px, 78vh, 780px)" }}>
