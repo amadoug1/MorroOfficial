@@ -7,7 +7,6 @@ import { Header } from "@/components/Header";
 import { MenuDrawer } from "@/components/MenuDrawer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { SearchOverlay } from "@/components/SearchOverlay";
-import { RegionModal } from "@/components/RegionModal";
 import { Footer } from "@/components/Footer";
 import Home from "@/pages/Home";
 import Shop from "@/pages/Shop";
@@ -94,7 +93,6 @@ function Layout() {
         <MenuDrawer />
         <CartDrawer />
         <SearchOverlay />
-        <RegionModal />
         <RouteLoader />
         <main>
           <PageFade>

@@ -3,8 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { api } from "../lib/store";
 import { ProductCard } from "../components/ProductCard";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function Shop() {
+  usePageTitle("Shop");
   const [params] = useSearchParams();
   const collection = params.get("collection");
   const [products, setProducts] = useState([]);

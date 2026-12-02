@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { api, useStore } from "../lib/store";
+import { usePageTitle } from "@/lib/usePageTitle";
 import { StarPatch, BecomingHeadline, useReducedMotion } from "../components/Star";
 
 /* Order-confirmed wax-seal stamp */
@@ -38,11 +39,13 @@ function SealStamp() {
 }
 
 export function PaymentSuccess() {
+  usePageTitle("Order confirmed");
   const [params] = useSearchParams();
   const sessionId = params.get("session_id");
   const { clearCart } = useStore();
   const [status, setStatus] = useState("checking");
-  const [orderId, setOrderId] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [email, setEmail] = useState("");
 
   useEffect(() => {
     if (!sessionId) {
@@ -55,7 +58,8 @@ export function PaymentSuccess() {
         const { data } = await api.get(`/payments/status/${sessionId}`);
         if (data.payment_status === "paid") {
           setStatus("paid");
-          setOrderId(data.order_id || "");
+          setOrderNumber(data.order_number || "");
+          setEmail(data.customer_email || "");
           clearCart();
           return;
         }
@@ -78,10 +82,10 @@ export function PaymentSuccess() {
           {status === "paid" ? "WELCOME TO THE BECOMING." : status === "checking" ? "CONFIRMING YOUR ORDER…" : "ALMOST THERE."}
         </BecomingHeadline>
       </h1>
-      {orderId && <p className="t-mono-sm mb-[10px]" style={{ color: "var(--muted)" }} data-testid="order-number">ORDER {orderId.toUpperCase()} · SEALED</p>}
+      {orderNumber && <p className="t-mono-sm mb-[10px]" style={{ color: "var(--muted)" }} data-testid="order-number">ORDER {orderNumber} · SEALED</p>}
       <p className="t-body-copy mb-[40px]" style={{ color: "var(--muted)", maxWidth: "none", marginLeft: "auto", marginRight: "auto" }} data-testid="payment-status-text">
         {status === "paid"
-          ? "Thanks for your order. A confirmation is on its way to your inbox."
+          ? `Thanks for your order. A confirmation is on its way to ${email || "your inbox"}.`
           : status === "checking"
           ? "We're confirming your payment with Stripe."
           : "Your payment is still processing — check back shortly."}
@@ -92,6 +96,7 @@ export function PaymentSuccess() {
 }
 
 export function PaymentCancel() {
+  usePageTitle("Checkout cancelled");
   return (
     <div className="px-[20px] text-center" style={{ paddingTop: 140, paddingBottom: 120 }} data-testid="payment-cancel-page">
       <div className="flex justify-center mb-[40px]"><StarPatch size={120} /></div>
@@ -101,7 +106,7 @@ export function PaymentCancel() {
         </BecomingHeadline>
       </h1>
       <p className="t-body-copy mb-[40px]" style={{ color: "var(--muted)", maxWidth: "none" }}>Nothing was charged — your pieces are waiting.</p>
-      <Link to="/shop" data-testid="cancel-continue" className="btn-secondary">RETURN TO BAG</Link>
+      <Link to="/shop" data-testid="cancel-continue" className="btn-secondary">CONTINUE SHOPPING</Link>
     </div>
   );
 }

@@ -20,6 +20,8 @@ from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Respons
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
+import notify
+
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
@@ -443,11 +445,72 @@ async def list_subscribers(user: dict = Depends(get_current_admin)):
 
 @api_router.post("/contact")
 async def contact(req: ContactRequest):
-    await db.contact_messages.insert_one({**req.model_dump(), "created_at": datetime.now(timezone.utc).isoformat()})
+    msg = {**req.model_dump(), "read": False, "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.contact_messages.insert_one(dict(msg))
+    await notify.contact_received(msg)
     return {"ok": True}
 
 
 # ---------- Orders / Stripe Checkout ----------
+
+def safe_origin(origin: str) -> str:
+    """Only send shoppers back to our own site after payment."""
+    allowed = [o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip() and o.strip() != "*"]
+    origin = (origin or "").rstrip("/")
+    if origin in allowed:
+        return origin
+    return os.environ.get("SITE_URL", allowed[0] if allowed else origin).rstrip("/")
+
+
+async def next_order_number() -> str:
+    doc = await db.counters.find_one_and_update(
+        {"_id": "order_number"}, {"$inc": {"seq": 1}}, upsert=True, return_document=True)
+    return f"MR-{1000 + doc['seq']}"
+
+
+def _get(obj, key, default=None):
+    if obj is None:
+        return default
+    try:
+        val = obj[key]
+    except (KeyError, TypeError, IndexError):
+        val = getattr(obj, key, default)
+    return default if val is None else val
+
+
+def _plain(obj):
+    if obj is None:
+        return {}
+    return obj.to_dict() if hasattr(obj, "to_dict") else dict(obj)
+
+
+async def finalize_order(session) -> Optional[dict]:
+    """Mark the order paid, store who bought it and where it ships, and send the emails once."""
+    details = _get(session, "customer_details", {})
+    shipping = _get(_get(session, "collected_information", {}), "shipping_details") or _get(session, "shipping_details")
+    update = {
+        "status": "paid", "payment_status": "paid",
+        "fulfillment_status": "unfulfilled",
+        "stripe_payment_intent_id": _get(session, "payment_intent"),
+        "customer_email": _get(details, "email", ""),
+        "customer_name": _get(details, "name", ""),
+        "customer_phone": _get(details, "phone", ""),
+        "amount": (_get(session, "amount_total", 0) or 0) / 100 or None,
+        "paid_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if shipping:
+        update["shipping"] = {"name": _get(shipping, "name", ""), "address": _plain(_get(shipping, "address"))}
+    update = {k: v for k, v in update.items() if v is not None}
+    sid = _get(session, "id")
+    await db.orders.update_one({"session_id": sid}, {"$set": update})
+    # Claim the email send atomically so the webhook and the success page never both send.
+    order = await db.orders.find_one_and_update(
+        {"session_id": sid, "emails_sent": {"$ne": True}}, {"$set": {"emails_sent": True}}, return_document=True)
+    if order:
+        await notify.order_paid(order)
+    return await db.orders.find_one({"session_id": sid})
+
 
 @api_router.post("/checkout")
 async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_site_open)):
@@ -466,6 +529,10 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
                 prod = None
         if not prod:
             raise HTTPException(status_code=400, detail=f"Product unavailable: {item.name}")
+        if prod.get("sold_out") or prod.get("hidden"):
+            raise HTTPException(status_code=400, detail=f"{prod['name']} is sold out")
+        if prod.get("sizes") and item.size not in prod["sizes"]:
+            raise HTTPException(status_code=400, detail=f"Size {item.size} isn't available for {prod['name']}")
         unit_cents = int(round(prod["price"] * 100))
         total_cents += unit_cents * item.qty
         order_items.append({
@@ -497,6 +564,7 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
     else:
         order_doc_shipping = None
     order_doc = {
+        "order_number": await next_order_number(),
         "items": order_items, "amount": total_cents / 100, "currency": "usd",
         "shipping_fee": order_doc_shipping,
         "status": "initiated", "payment_status": "pending",
@@ -505,16 +573,21 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
     result = await db.orders.insert_one(order_doc)
     order_id = str(result.inserted_id)
     try:
+        origin = safe_origin(req.origin_url)
         session = stripe.checkout.Session.create(
             line_items=line_items,
             mode="payment",
-            success_url=f"{req.origin_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{req.origin_url}/payment/cancel",
-            metadata={"order_id": order_id},
+            success_url=f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{origin}/payment/cancel",
+            metadata={"order_id": order_id, "order_number": order_doc["order_number"]},
+            client_reference_id=order_doc["order_number"],
+            shipping_address_collection={"allowed_countries": settings_doc.get("ship_countries") or ["US"]},
+            phone_number_collection={"enabled": True},
+            billing_address_collection="auto",
         )
     except stripe.error.StripeError as e:
         logger.error("Stripe error: %s", e)
-        raise HTTPException(status_code=500, detail="Payment provider error")
+        raise HTTPException(status_code=500, detail="Checkout is temporarily unavailable. Please try again in a few minutes.")
     await db.orders.update_one({"_id": result.inserted_id}, {"$set": {"session_id": session.id}})
     return {"checkout_url": session.url, "session_id": session.id}
 
@@ -526,20 +599,14 @@ async def payment_status(session_id: str):
         raise HTTPException(status_code=404, detail="Order not found")
     if order.get("payment_status") != "paid":
         try:
-            s = stripe.checkout.Session.retrieve(session_id)
-            if s.payment_status == "paid" or s.status == "complete":
-                await db.orders.update_one(
-                    {"session_id": session_id, "payment_status": {"$ne": "paid"}},
-                    {"$set": {"status": "completed", "payment_status": "paid",
-                              "stripe_payment_intent_id": s.payment_intent,
-                              "customer_email": (s.customer_details or {}).get("email"),
-                              "updated_at": datetime.now(timezone.utc).isoformat()}},
-                )
-                order = await db.orders.find_one({"session_id": session_id})
+            session = stripe.checkout.Session.retrieve(session_id)
+            if session.payment_status == "paid" or session.status == "complete":
+                order = await finalize_order(session) or order
         except stripe.error.StripeError:
             pass
     return {"session_id": session_id, "status": order["status"], "payment_status": order["payment_status"],
-            "order_id": str(order["_id"])}
+            "order_id": str(order["_id"]), "order_number": order.get("order_number", ""),
+            "customer_email": order.get("customer_email", "")}
 
 
 @api_router.post("/stripe/webhook")
@@ -551,13 +618,9 @@ async def stripe_webhook(request: Request):
     except (stripe.error.SignatureVerificationError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid signature")
     obj, t = event["data"]["object"], event["type"]
-    if t == "checkout.session.completed":
-        await db.orders.update_one(
-            {"session_id": obj["id"], "payment_status": {"$ne": "paid"}},
-            {"$set": {"status": "completed", "payment_status": obj.get("payment_status", "paid"),
-                      "stripe_payment_intent_id": obj.get("payment_intent"),
-                      "updated_at": datetime.now(timezone.utc).isoformat()}},
-        )
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        if obj.get("payment_status") == "paid":
+            await finalize_order(obj)
     elif t == "checkout.session.expired":
         await db.orders.update_one({"session_id": obj["id"]},
                                    {"$set": {"status": "expired", "payment_status": "expired"}})
@@ -584,8 +647,8 @@ async def seed_products():
         "name": "Morro Archive Hoodie",
         "category": "sweatshirts",
         "price": 75.0,
-        "description": "Sun-faded black wash with distressed hood and cuffs. Oversized MXXVI chest print, circle M on the sleeve, kangaroo pocket. [Add fabric and weight from the maker.]",
-        "details": ["Sun-faded black wash", "Distressed hood and cuffs", "Oversized MXXVI chest print", "Circle M at left sleeve", "Kangaroo pocket", "[Add fabric and weight from the maker.]"],
+        "description": "Sun-faded black wash with distressed hood and cuffs. Oversized MXXVI chest print, circle M on the sleeve, kangaroo pocket.",
+        "details": ["Sun-faded black wash", "Distressed hood and cuffs", "Oversized MXXVI chest print", "Circle M at left sleeve", "Kangaroo pocket"],
         "images": ["/brand/hoodie-01-flatlay.jpg", "/brand/hoodie-02-front.jpg", "/brand/hoodie-03-back.jpg", "/brand/hoodie-04-chest.jpg", "/brand/hoodie-05-sleeve.jpg"],
         "colors": ["Faded Black"],
         "color_hexes": ["#2B2B2B"],

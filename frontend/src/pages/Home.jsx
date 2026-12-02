@@ -13,6 +13,7 @@ import { Star, BecomingHeadline, DrawRule, EASE, useReducedMotion } from "../com
 import { Scramble } from "../components/Experience";
 import { MonogramField } from "../components/Monogram";
 import { srcSet } from "@/lib/img";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 const ROTATING_WORDS = ["BETTER", "BOLDER", "GREATER", "YOURSELF"];
 
@@ -143,6 +144,7 @@ function SectionLabel({ children, dark = false }) {
 }
 
 export default function Home() {
+  usePageTitle();
   const [product, setProduct] = useState(null);
   const [settings, setSettings] = useState(null);
   const brandRef = useRef(null);

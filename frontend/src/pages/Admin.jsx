@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useStore, ADMIN_TOKEN_KEY } from "../lib/store";
 import { thumb } from "@/lib/img";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 const EMPTY = {
   name: "", category: "sweatshirts", price: "", description: "", details: "",
@@ -161,6 +162,7 @@ function DropModePanel({ settings, onSaved }) {
 }
 
 export default function Admin() {
+  usePageTitle("Studio");
   const [auth, setAuth] = useState(null);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -292,18 +294,25 @@ export default function Admin() {
 
       {tab === "orders" && (
         <div>
-          {orders.length === 0 && <p className="t-body" style={{ color: "var(--muted)" }} data-testid="orders-empty">No orders yet.</p>}
-          {orders.map((o) => (
-            <div key={o.id} className="py-[15px]" style={{ borderTop: "1px solid var(--hairline)" }} data-testid={`order-${o.id}`}>
-              <div className="flex justify-between">
-                <span className="t-mono-sm">${o.amount?.toFixed(2)} USD — {o.payment_status?.toUpperCase()}</span>
-                <span className="t-mono-xs" style={{ color: "var(--muted)" }}>{new Date(o.created_at).toLocaleDateString()}</span>
+          {!orders.some((o) => o.payment_status === "paid") &&<p className="t-body" style={{ color: "var(--muted)" }} data-testid="orders-empty">No orders yet.</p>}
+          {orders.filter((o) => o.payment_status === "paid").map((o) => {
+            const a = o.shipping?.address || {};
+            return (
+              <div key={o.id} className="py-[15px]" style={{ borderTop: "1px solid var(--hairline)" }} data-testid={`order-${o.id}`}>
+                <div className="flex justify-between gap-[15px]">
+                  <span className="t-mono-sm">{o.order_number || "ORDER"} · ${o.amount?.toFixed(2)} USD — PAID</span>
+                  <span className="t-mono-xs" style={{ color: "var(--muted)" }}>{new Date(o.paid_at || o.created_at).toLocaleString()}</span>
+                </div>
+                <p className="t-mono-xs mt-[5px]">
+                  {(o.items || []).map((i) => `${i.name} (${i.size}) x${i.qty}`).join(" · ")}
+                </p>
+                <p className="t-mono-xs mt-[8px]" style={{ color: "var(--muted)", lineHeight: 1.7 }}>
+                  {[o.customer_name, o.customer_email, o.customer_phone].filter(Boolean).join(" · ")}
+                  {o.shipping && <><br />SHIP TO: {[o.shipping.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" "), a.country].filter(Boolean).join(", ")}</>}
+                </p>
               </div>
-              <p className="t-mono-xs mt-[5px]" style={{ color: "var(--muted)" }}>
-                {(o.items || []).map((i) => `${i.name} (${i.size}) x${i.qty}`).join(" · ")}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

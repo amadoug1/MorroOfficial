@@ -94,17 +94,19 @@ export function FocusImage({ src, alt = "", className = "", style = {}, imgStyle
   const from = reduced ? {} : { filter: "grayscale(1) blur(10px)", scale: 1.06, opacity: 0.4 };
   const to = { filter: "grayscale(0) blur(0px)", scale: 1, opacity: 1 };
   return (
-    <motion.div
-      className={className}
-      style={{ overflow: "hidden", ...style }}
-      initial={from}
-      whileInView={playOnLoad ? undefined : to}
-      animate={playOnLoad ? to : undefined}
-      viewport={playOnLoad ? undefined : { once: true, amount: 0.2 }}
-      transition={{ duration: 1.4, ease: EASE }}
-    >
-      <img src={src} srcSet={srcSet(src)} sizes="(min-width: 768px) 50vw, 100vw" alt={alt} loading={eager ? "eager" : "lazy"} className="w-full h-full object-cover" style={imgStyle} />
-    </motion.div>
+    // The outer box clips the zoomed-in start state so it never pushes the page sideways.
+    <div className={className} style={{ overflow: "hidden", ...style }}>
+      <motion.div
+        className="w-full h-full"
+        initial={from}
+        whileInView={playOnLoad ? undefined : to}
+        animate={playOnLoad ? to : undefined}
+        viewport={playOnLoad ? undefined : { once: true, amount: 0.2 }}
+        transition={{ duration: 1.4, ease: EASE }}
+      >
+        <img src={src} srcSet={srcSet(src)} sizes="(min-width: 768px) 50vw, 100vw" alt={alt} loading={eager ? "eager" : "lazy"} className="w-full h-full object-cover" style={imgStyle} />
+      </motion.div>
+    </div>
   );
 }
 

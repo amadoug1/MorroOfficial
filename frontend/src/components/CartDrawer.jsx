@@ -105,15 +105,15 @@ export function CartDrawer() {
                     <p className="t-mono-xs mt-[5px]" style={{ color: "var(--muted)" }}>{line.color} / {line.size}</p>
                     <div className="mt-auto flex items-center justify-between pt-[10px]">
                       <div className="flex items-center" style={{ border: "1px solid var(--ink)" }}>
-                        <button data-testid={`cart-qty-minus-${i}`} className="px-[10px] py-[5px]" onClick={() => updateQty(i, -1)} aria-label="Decrease quantity">
+                        <button data-testid={`cart-qty-minus-${i}`} className="px-[12px] py-[10px]" onClick={() => updateQty(i, -1)} aria-label="Decrease quantity">
                           <Minus size={12} strokeWidth={1} />
                         </button>
                         <QtyNumber value={line.qty} testid={`cart-qty-${i}`} />
-                        <button data-testid={`cart-qty-plus-${i}`} className="px-[10px] py-[5px]" onClick={() => updateQty(i, 1)} aria-label="Increase quantity">
+                        <button data-testid={`cart-qty-plus-${i}`} className="px-[12px] py-[10px]" onClick={() => updateQty(i, 1)} aria-label="Increase quantity">
                           <Plus size={12} strokeWidth={1} />
                         </button>
                       </div>
-                      <button data-testid={`cart-remove-${i}`} className="t-mono-xs" style={{ color: "var(--muted)" }} onClick={() => removeLine(i)}>
+                      <button data-testid={`cart-remove-${i}`} className="t-mono-xs py-[10px]" style={{ color: "var(--muted)" }} onClick={() => removeLine(i)}>
                         REMOVE
                       </button>
                     </div>

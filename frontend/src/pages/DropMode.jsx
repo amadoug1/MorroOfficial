@@ -7,6 +7,7 @@ import { EmailCapture } from "../components/EmailCapture";
 import { Star, EASE } from "../components/Star";
 import { MonogramField } from "../components/Monogram";
 import { srcSet } from "@/lib/img";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 function pad(n) {
   return String(n).padStart(2, "0");
@@ -37,6 +38,7 @@ function CountDigit({ value, label }) {
 }
 
 export default function DropMode() {
+  usePageTitle("Coming soon");
   const { settings, refreshSettings, isAdmin, setAdminPreview } = useStore();
   const [now, setNow] = useState(new Date());
   const [pwOpen, setPwOpen] = useState(false);

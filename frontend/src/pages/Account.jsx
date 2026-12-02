@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useStore, ADMIN_TOKEN_KEY } from "../lib/store";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function Account() {
+  usePageTitle("Staff sign in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { BecomingHeadline, DrawRule, EASE, useReducedMotion } from "../components/Star";
 import { TypeText } from "../components/Experience";
 import { srcSet } from "@/lib/img";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 const LOOKS = Array.from({ length: 14 }, (_, i) => i + 1).map((n) => ({
   img: `/brand/lookbook-${String(n).padStart(2, "0")}.jpg`,
@@ -11,6 +12,7 @@ const LOOKS = Array.from({ length: 14 }, (_, i) => i + 1).map((n) => ({
 }));
 
 export default function Lookbook() {
+  usePageTitle("Lookbook");
   const reduced = useReducedMotion();
   return (
     <div data-testid="lookbook-page">

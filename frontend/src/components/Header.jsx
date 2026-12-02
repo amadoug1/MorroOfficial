@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Search, User } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useStore } from "../lib/store";
 import { Wordmark } from "./Logo";
@@ -19,7 +19,6 @@ function MenuIcon() {
 
 export function Header() {
   const { cartCount, setCartOpen, setMenuOpen, setSearchOpen } = useStore();
-  const navigate = useNavigate();
   const reduced = useReducedMotion();
   const [starPop, setStarPop] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -105,9 +104,6 @@ export function Header() {
           <div className="flex items-center justify-end gap-[20px]">
             <button data-testid="search-open-button" onClick={() => setSearchOpen(true)} aria-label="Search">
               <Search size={16} strokeWidth={1} />
-            </button>
-            <button data-testid="account-link" onClick={() => navigate("/account")} aria-label="Account">
-              <User size={16} strokeWidth={1} />
             </button>
             <button data-testid="nav-bag-button" className="t-mono-sm flex items-center" style={{ gap: 6 }} onClick={() => setCartOpen(true)}>
               {cartCount > 0 && (

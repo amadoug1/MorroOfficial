@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { Wordmark } from "./Logo";
 import { Star, EASE, useReducedMotion } from "./Star";
 import { Scramble, LiveClock } from "./Experience";
-import { useStore } from "../lib/store";
 import { PatchSignoff } from "./PatchSignoff";
 
 function FooterWordmark() {
@@ -24,12 +23,11 @@ function FooterWordmark() {
 
 const COLUMNS = [
   ["SHOP", [["Drop 01", "/shop?collection=drop-1"], ["Lookbook", "/lookbook"]]],
-  ["HELP", [["Shipping", "/shipping"], ["Returns", "/returns"], ["Size guide", "/client-services"], ["Contact", "/client-services"]]],
-  ["FOLLOW", [["Instagram @morroxxvl", "https://www.instagram.com/morroxxvl/"], ["TikTok [@HANDLE]", "https://tiktok.com"]]],
+  ["HELP", [["Shipping", "/shipping"], ["Returns", "/returns"], ["Privacy", "/privacy"], ["Contact", "/client-services"]]],
+  ["FOLLOW", [["Instagram @morroxxvl", "https://www.instagram.com/morroxxvl/"]]],
 ];
 
 export function Footer() {
-  const { setRegionOpen, region } = useStore();
 
   return (
     <>
@@ -69,13 +67,13 @@ export function Footer() {
         >
           <p className="t-mono-xs" style={{ color: "#8F8F8F" }}>© 2026 MORRO</p>
           <LiveClock className="t-mono-xs" style={{ color: "#8F8F8F" }} />
-          <button data-testid="region-trigger" className="t-mono-xs self-start md:self-auto" style={{ color: "#8F8F8F" }} onClick={() => setRegionOpen(true)}>
-            SHIPPING TO: {region.toUpperCase()}
-          </button>
+          <p data-testid="region-note" className="t-mono-xs" style={{ color: "#8F8F8F" }}>SHIPPING ACROSS THE US · PRICES IN USD</p>
           <p className="t-mono-xs" style={{ color: "#8F8F8F" }}>
             <Link to="/privacy" data-testid="footer-link-privacy" style={{ color: "#8F8F8F" }}>PRIVACY</Link>
             {" · "}
-            <Link to="/returns" data-testid="footer-link-terms" style={{ color: "#8F8F8F" }}>TERMS</Link>
+            <Link to="/returns" data-testid="footer-link-terms" style={{ color: "#8F8F8F" }}>RETURNS</Link>
+            {" · "}
+            <Link to="/account" data-testid="footer-link-staff" style={{ color: "#8F8F8F" }}>STAFF</Link>
           </p>
         </div>
       </div>

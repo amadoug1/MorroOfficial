@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { StarPatch } from "@/components/Star";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function NotFound() {
+  usePageTitle("Page not found");
   return (
     <div className="px-[20px] text-center" style={{ paddingTop: 160, paddingBottom: 140 }} data-testid="not-found-page">
       <div className="flex justify-center mb-[40px]"><StarPatch size={140} /></div>

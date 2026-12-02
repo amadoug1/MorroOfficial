@@ -1,7 +1,9 @@
 import { motion } from "framer-motion";
 import { BecomingHeadline, FocusImage } from "../components/Star";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function About() {
+  usePageTitle("About");
   return (
     <div data-testid="about-page">
       <motion.div

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Minus } from "lucide-react";
 import { api } from "../lib/store";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 const FAQS = [
   ["WHEN WILL MY ORDER SHIP?", "[Shipping times, costs and the return window.]"],
@@ -11,6 +12,7 @@ const FAQS = [
 ];
 
 export default function ClientServices() {
+  usePageTitle("Client Services");
   const [open, setOpen] = useState(-1);
   const [form, setForm] = useState({ name: "", email: "", subject: "General", message: "" });
   const [sent, setSent] = useState(false);

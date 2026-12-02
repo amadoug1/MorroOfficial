@@ -6,6 +6,8 @@ import { useRef } from "react";
 import { api, useStore } from "../lib/store";
 import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, useReducedMotion } from "../components/Star";
 import { srcSet } from "@/lib/img";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { FIT_NOTES, SHIPPING_SUMMARY } from "@/lib/policies";
 
 function Accordion({ title, children, id, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -166,6 +168,7 @@ export default function ProductPage() {
   const { slug } = useParams();
   const { addToCart } = useStore();
   const [product, setProduct] = useState(null);
+  const [missing, setMissing] = useState(false);
   const [size, setSize] = useState("");
   const [imgIndex, setImgIndex] = useState(0);
   const [viewer, setViewer] = useState(-1);
@@ -177,16 +180,28 @@ export default function ProductPage() {
 
   useEffect(() => {
     setProduct(null);
+    setMissing(false);
     setImgIndex(0);
     setSize("");
     setViewer(-1);
     window.scrollTo(0, 0);
-    api.get(`/products/${slug}`).then(({ data }) => setProduct(data)).catch(() => setProduct(null));
+    api.get(`/products/${slug}`).then(({ data }) => setProduct(data)).catch(() => setMissing(true));
   }, [slug]);
 
   useEffect(() => {
     setShowSticky(!addBtnInView && !!product);
   }, [addBtnInView, product]);
+
+  usePageTitle(product?.name);
+
+  if (missing) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center px-[20px]" style={{ minHeight: "60vh" }} data-testid="product-missing">
+        <p className="t-mono-sm mb-[20px]">THIS PIECE ISN'T AVAILABLE RIGHT NOW.</p>
+        <Link to="/shop" className="btn-primary">SHOP ALL</Link>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -397,15 +412,23 @@ export default function ProductPage() {
 
               <div className="mt-[40px]">
                 <Accordion title="DETAILS" id="details" defaultOpen>
-                  <p>
-                    Sun-faded black wash with distressed hood and cuffs. Oversized MXXVI chest print, circle M on the sleeve, kangaroo pocket. [Add fabric and weight from the maker.]
-                  </p>
+                  {product.description && <p>{product.description}</p>}
+                  {(product.details || []).length > 0 && (
+                    <ul className="mt-[12px]" style={{ listStyle: "none", padding: 0 }}>
+                      {product.details.map((d) => <li key={d} className="py-[3px]">— {d}</li>)}
+                    </ul>
+                  )}
                 </Accordion>
                 <Accordion title="SIZE & FIT" id="size-fit">
-                  <p>[Fit notes and model size]</p>
+                  <p>{product.fit_notes || FIT_NOTES}</p>
                 </Accordion>
                 <Accordion title="SHIPPING & RETURNS" id="shipping">
-                  <p>[Shipping times, costs and the return window.]</p>
+                  <p>{SHIPPING_SUMMARY}</p>
+                  <p className="mt-[12px]">
+                    <Link to="/shipping" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Shipping</Link>
+                    {" · "}
+                    <Link to="/returns" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Returns</Link>
+                  </p>
                 </Accordion>
               </div>
             </div>
