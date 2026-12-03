@@ -34,6 +34,7 @@ export const PAGES = {
   },
   sms: {
     title: "SMS TERMS",
+    pageTitle: "SMS terms",
     sections: [
       ["PROGRAM", "MORRO Drop Alerts. Recurring automated marketing texts about new drops, early access and restocks."],
       ["HOW TO JOIN", "Enter your mobile number in a MORRO signup form and agree to the terms shown next to it. Consent is not a condition of purchase."],

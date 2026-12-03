@@ -2,8 +2,8 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import { PAGES } from "@/lib/policies";
 
 export default function InfoPage({ page }) {
-  const { title, sections } = PAGES[page];
-  usePageTitle(title.charAt(0) + title.slice(1).toLowerCase());
+  const { title, pageTitle, sections } = PAGES[page];
+  usePageTitle(pageTitle || title.charAt(0) + title.slice(1).toLowerCase());
   return (
     <div className="px-[20px] md:px-[40px] pt-[40px] pb-[80px]" data-testid={`info-page-${page}`}>
       <div className="pb-[15px] mb-[40px]" style={{ borderBottom: "1px solid var(--ink)" }}>
