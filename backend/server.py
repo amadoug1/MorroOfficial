@@ -7,6 +7,7 @@ load_dotenv(ROOT_DIR / '.env')
 import asyncio
 import hashlib
 import hmac
+import secrets
 import os
 import logging
 import bcrypt
@@ -179,6 +180,7 @@ class ContactRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+    device: Optional[str] = None
 
 
 # ---------- Auth ----------
@@ -219,7 +221,7 @@ async def admin_from_request(request: Request) -> Optional[dict]:
     if payload.get("type") != "access":
         return None
     user = await db.users.find_one({"email": payload.get("email")},
-                                   {"_id": 0, "password_hash": 0, "seed_marker": 0})
+                                   {"_id": 0, "password_hash": 0, "seed_marker": 0, "trusted_devices.hash": 0})
     if not user or user.get("role") != "admin":
         return None
     if payload.get("tv", 0) != user.get("token_version", 0):
@@ -362,6 +364,73 @@ def _when_where(request: Request) -> dict:
             "at": datetime.now(timezone.utc).isoformat()}
 
 
+# ---- Two-step sign-in: a 6-digit email code the first time a device signs in ----
+TWO_STEP = os.environ.get("TWO_STEP", "on").lower() != "off"  # emergency switch if email breaks
+CODE_TTL = timedelta(minutes=10)
+CODE_TRIES = 5
+DEVICE_DAYS = 30
+MAX_DEVICES = 10
+
+
+def _sha(v: str) -> str:
+    return hashlib.sha256(v.encode()).hexdigest()
+
+
+def _code_hash(challenge_id: str, code: str) -> str:
+    return hmac.new(JWT_SECRET.encode(), f"{challenge_id}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def _device_trusted(user: dict, device: str) -> bool:
+    if not device:
+        return False
+    h, now = _sha(device), datetime.now(timezone.utc).isoformat()
+    return any(d.get("hash") == h and d.get("expires", "") > now for d in user.get("trusted_devices", []))
+
+
+async def _trust_device(user_id, request: Request) -> str:
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    entry = {"hash": _sha(token), "created": now.isoformat(),
+             "expires": (now + timedelta(days=DEVICE_DAYS)).isoformat(),
+             "device": notify._device(request.headers.get("user-agent", ""))}
+    # Newest first, keep at most MAX_DEVICES, drop expired.
+    await db.users.update_one({"_id": user_id}, {"$pull": {"trusted_devices": {"expires": {"$lte": now.isoformat()}}}})
+    await db.users.update_one({"_id": user_id}, {"$push": {"trusted_devices": {"$each": [entry], "$position": 0, "$slice": MAX_DEVICES}}})
+    return token
+
+
+async def _finish_login(user: dict, request: Request, response: Response, background: BackgroundTasks,
+                        new_device: bool = False) -> dict:
+    email = user["email"]
+    await db.login_fails.delete_many({"key": "email:" + email})
+    version = user.get("token_version", 0)
+    token = create_access_token(str(user["_id"]), email, user.get("role", "admin"), version)
+    _set_session(response, token)
+    where = _when_where(request)
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": where}})
+    background.add_task(notify.security_alert, email, "newdevice" if new_device else "signin", where)
+    return {"email": email, "name": user.get("name", ""), "role": user.get("role", "admin"), "token": token}
+
+
+def _mask(email: str) -> str:
+    name, _, domain = email.partition("@")
+    return (name[:1] + "•" * max(1, len(name) - 1)) + "@" + domain
+
+
+async def _send_code(user: dict, request: Request) -> dict:
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    cid = secrets.token_urlsafe(18)
+    now = datetime.now(timezone.utc)
+    await db.login_challenges.insert_one({
+        "_id": cid, "email": user["email"], "code": _code_hash(cid, code), "tries": 0,
+        "expires": now + CODE_TTL, "sent_at": now, "at": now})
+    sent = await notify.login_code(user["email"], code, _when_where(request))
+    if not sent:
+        await db.login_challenges.delete_one({"_id": cid})
+        raise HTTPException(status_code=503, detail="Couldn't send the sign-in code. Try again in a minute.")
+    return {"two_step": True, "challenge": cid, "sent_to": _mask(user["email"])}
+
+
 @api_router.post("/auth/login")
 async def login(req: LoginRequest, request: Request, response: Response, background: BackgroundTasks):
     email = req.email.lower().strip()
@@ -375,13 +444,60 @@ async def login(req: LoginRequest, request: Request, response: Response, backgro
         if await _record_fail(keys) and user:
             background.add_task(notify.security_alert, email, "locked", _when_where(request))
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    await db.login_fails.delete_many({"key": keys[0]})
-    version = user.get("token_version", 0)
-    token = create_access_token(str(user["_id"]), email, user.get("role", "admin"), version)
-    _set_session(response, token)
-    await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": _when_where(request)}})
-    background.add_task(notify.security_alert, email, "signin", _when_where(request))
-    return {"email": email, "name": user.get("name", ""), "role": user.get("role", "admin"), "token": token}
+    if TWO_STEP and not _device_trusted(user, req.device or ""):
+        return await _send_code(user, request)
+    return await _finish_login(user, request, response, background)
+
+
+class CodeCheck(BaseModel):
+    challenge: str
+    code: str
+    remember: bool = True
+
+
+@api_router.post("/auth/verify")
+async def verify_code(req: CodeCheck, request: Request, response: Response, background: BackgroundTasks):
+    ch = await db.login_challenges.find_one({"_id": req.challenge[:64]})
+    if not ch or ch["expires"].replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="That code expired. Sign in again for a new one.")
+    keys = _lock_keys(ch["email"], request)
+    if await _is_locked(keys):
+        raise HTTPException(status_code=429, detail=LOCKED_MSG)
+    code = "".join(c for c in req.code if c.isdigit())[:6]
+    if not hmac.compare_digest(ch["code"], _code_hash(ch["_id"], code)):
+        tries = ch.get("tries", 0) + 1
+        await _record_fail(keys)
+        if tries >= CODE_TRIES:
+            await db.login_challenges.delete_one({"_id": ch["_id"]})
+            raise HTTPException(status_code=400, detail="Too many wrong codes. Sign in again for a new one.")
+        await db.login_challenges.update_one({"_id": ch["_id"]}, {"$set": {"tries": tries}})
+        raise HTTPException(status_code=400, detail="Wrong code. Check the latest email and try again.")
+    await db.login_challenges.delete_one({"_id": ch["_id"]})
+    user = await db.users.find_one({"email": ch["email"], "role": "admin"})
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    result = await _finish_login(user, request, response, background, new_device=True)
+    if req.remember:
+        result["device"] = await _trust_device(user["_id"], request)
+    return result
+
+
+class CodeResend(BaseModel):
+    challenge: str
+
+
+@api_router.post("/auth/resend")
+async def resend_code(req: CodeResend, request: Request):
+    ch = await db.login_challenges.find_one({"_id": req.challenge[:64]})
+    if not ch or ch["expires"].replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="That code expired. Sign in again for a new one.")
+    if datetime.now(timezone.utc) - ch["sent_at"].replace(tzinfo=timezone.utc) < timedelta(seconds=45):
+        raise HTTPException(status_code=429, detail="Give it a minute before asking for another code.")
+    user = await db.users.find_one({"email": ch["email"], "role": "admin"})
+    if not user:
+        raise HTTPException(status_code=400, detail="Sign in again for a new code.")
+    await db.login_challenges.delete_one({"_id": ch["_id"]})
+    return await _send_code(user, request)
 
 
 @api_router.post("/auth/logout")
@@ -392,7 +508,7 @@ async def logout(response: Response):
 
 @api_router.post("/auth/logout-all")
 async def logout_all(response: Response, user: dict = Depends(get_current_admin)):
-    await db.users.update_one({"email": user["email"]}, {"$inc": {"token_version": 1}})
+    await db.users.update_one({"email": user["email"]}, {"$inc": {"token_version": 1}, "$set": {"trusted_devices": []}})
     response.delete_cookie("access_token", path="/", secure=True, samesite="none")
     return {"ok": True}
 
@@ -422,12 +538,13 @@ async def change_password(req: PasswordChange, request: Request, response: Respo
         raise HTTPException(status_code=400, detail="That password is too easy to guess")
     version = doc.get("token_version", 0) + 1
     await db.users.update_one({"_id": doc["_id"]}, {"$set": {
-        "password_hash": hash_password(new), "token_version": version,
+        "password_hash": hash_password(new), "token_version": version, "trusted_devices": [],
         "password_changed_at": datetime.now(timezone.utc).isoformat()}})
     token = create_access_token(str(doc["_id"]), email, doc.get("role", "admin"), version)
     _set_session(response, token)
+    device = await _trust_device(doc["_id"], request)
     background.add_task(notify.security_alert, email, "password", _when_where(request))
-    return {"ok": True, "token": token}
+    return {"ok": True, "token": token, "device": device}
 
 
 @api_router.get("/auth/me")
@@ -877,6 +994,7 @@ async def startup():
         await db.users.create_index("email", unique=True)
         await db.login_fails.create_index("key")
         await db.login_fails.create_index("at", expireAfterSeconds=86400)
+        await db.login_challenges.create_index("at", expireAfterSeconds=3600)
         await db.products.create_index("slug", unique=True)
         await audience.ensure_indexes(db)
         await audience.migrate_legacy(db)

@@ -513,6 +513,9 @@ SECURITY_COPY = {
     "signin": ("New sign-in to MORRO Studio", "Someone just signed in to your store's Studio.",
                "If this was you, there's nothing to do. If not, sign in and change your password "
                "right away; that also signs out every other device."),
+    "newdevice": ("New device signed in to MORRO Studio", "A new device just signed in to your store's Studio.",
+                  "It used the emailed code, so it was probably you. If not, sign in and change your "
+                  "password right away; that also signs out every other device."),
     "password": ("Your Studio password was changed", "The password for MORRO Studio was just changed.",
                  "All other devices were signed out. If you didn't do this, reply to this email "
                  "or contact your web developer immediately."),
@@ -552,3 +555,27 @@ async def security_alert(email: str, kind: str, info: dict) -> bool:
     except Exception:  # an alert must never break sign-in
         logger.exception("Security alert failed")
         return False
+
+
+def code_email(code: str, info: dict) -> tuple:
+    digits = "".join(
+        f'<td style="padding:0 3px"><div style="width:40px;height:52px;line-height:52px;border:1px solid {INK};'
+        f'font-family:{MONO};font-size:26px;font-weight:600;color:{INK};text-align:center">{c}</div></td>' for c in code)
+    inner = f"""
+{_label("Sign-in code", INK)}
+<div style="height:12px;line-height:12px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:28px;font-weight:800;line-height:1.08;color:{INK};text-transform:uppercase">Your code for MORRO Studio</div>
+<div style="height:24px;line-height:24px">&nbsp;</div>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>{digits}</tr></table>
+<div style="height:24px;line-height:24px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:14px;line-height:1.7;color:{INK}">Type this on the sign-in page. It works once and expires in 10 minutes.</div>
+<div style="height:14px;line-height:14px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:13px;line-height:1.7;color:{MUTED}">Requested from {_e(_device(info.get("ua", "")))} · {_e(_ny_time(info.get("at", "")))}.<br>
+Didn't try to sign in? Someone has your password. Change it in Studio → Account, and don't share this code with anyone.</div>
+"""
+    return f"{code} is your MORRO Studio code", _shell(f"Your sign-in code: {code}", "MORRO Studio", inner)
+
+
+async def login_code(email: str, code: str, info: dict) -> bool:
+    subject, body = code_email(code, info)
+    return await send_email(email, subject, body)

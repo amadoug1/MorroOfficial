@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, useStore, ADMIN_TOKEN_KEY } from "@/lib/store";
 import { Title, Label, Notice, field, when, errText } from "./ui";
 import PasswordInput from "@/components/PasswordInput";
+import { DEVICE_KEY } from "@/pages/Account";
 
 export default function Account({ auth }) {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export default function Account({ auth }) {
     try {
       const { data } = await api.post("/auth/password", { current_password: pw.current, new_password: pw.next });
       localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+      if (data.device) localStorage.setItem(DEVICE_KEY, data.device);
       setPw({ current: "", next: "", repeat: "" });
       setMsg("PASSWORD CHANGED. EVERY OTHER DEVICE WAS SIGNED OUT.");
     } catch (err) { setMsg(errText(err, "COULDN'T CHANGE THE PASSWORD.").toUpperCase()); } finally { setBusy(false); }
@@ -32,9 +34,12 @@ export default function Account({ auth }) {
     if (!window.confirm("Sign out of Studio on every device, including this one?")) return;
     await api.post("/auth/logout-all").catch(() => {});
     localStorage.removeItem(ADMIN_TOKEN_KEY);
+    localStorage.removeItem(DEVICE_KEY);
     await refreshSettings();
     navigate("/account");
   };
+
+  const devices = (auth.trusted_devices || []).filter((d) => d.expires > new Date().toISOString());
 
   const last = auth.last_login;
 
@@ -70,12 +75,23 @@ export default function Account({ auth }) {
       <div className="mt-[44px] pt-[18px] flex flex-col gap-[12px]" style={{ borderTop: "1px solid var(--hairline)" }}>
         <p className="t-mono-sm">SECURITY</p>
         <Notice>
-          YOU GET AN EMAIL AT {auth.email.toUpperCase()} EVERY TIME SOMEONE SIGNS IN. AFTER 5 WRONG PASSWORDS, SIGN-IN PAUSES FOR 15 MINUTES.
+          A NEW PHONE OR COMPUTER NEEDS A 6-DIGIT CODE EMAILED TO {auth.email.toUpperCase()}, THEN IT'S REMEMBERED FOR 30 DAYS.
+          YOU GET AN EMAIL ON EVERY SIGN-IN, AND 5 WRONG PASSWORDS PAUSE SIGN-IN FOR 15 MINUTES.
         </Notice>
+        <div>
+          <p className="t-mono-xs mb-[8px]" style={{ color: "var(--muted)" }}>REMEMBERED DEVICES</p>
+          {devices.length === 0 && <p className="t-mono-xs">NONE YET</p>}
+          {devices.map((d, i) => (
+            <div key={i} className="flex justify-between py-[9px] t-mono-xs" style={{ borderTop: "1px solid var(--hairline)" }}>
+              <span>{(d.device || "UNKNOWN DEVICE").toUpperCase()}</span>
+              <span style={{ color: "var(--muted)" }}>SINCE {when(d.created).toUpperCase()}</span>
+            </div>
+          ))}
+        </div>
         <div>
           <button type="button" className="t-mono-sm py-[12px] px-[20px]" style={{ border: "1px solid var(--ink)" }}
             onClick={signOutEverywhere} data-testid="logout-all">SIGN OUT EVERYWHERE</button>
-          <p className="t-mono-xs mt-[8px]" style={{ color: "var(--muted)" }}>USE THIS IF A PHONE OR LAPTOP WITH STUDIO OPEN IS LOST.</p>
+          <p className="t-mono-xs mt-[8px]" style={{ color: "var(--muted)" }}>USE THIS IF A PHONE OR LAPTOP IS LOST. IT ALSO FORGETS EVERY REMEMBERED DEVICE.</p>
         </div>
       </div>
     </div>
