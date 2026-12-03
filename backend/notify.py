@@ -21,6 +21,8 @@ def _cfg():
         "sender": os.environ.get("EMAIL_FROM", "MORRO <orders@morroofficial.com>"),
         "owner": os.environ.get("OWNER_EMAIL", ""),
         "site": os.environ.get("SITE_URL", "https://morroofficial.com").rstrip("/"),
+        "api": os.environ.get("API_URL", "https://morro-api-uiv9.onrender.com").rstrip("/"),
+        "postal": os.environ.get("POSTAL_ADDRESS", "MORRO OFFICIAL LLC · Philadelphia, PA, USA"),
     }
 
 
@@ -39,7 +41,7 @@ def _post(payload: dict, key: str) -> bool:
         return False
 
 
-async def send_email(to: str, subject: str, body_html: str, reply_to: str = "") -> bool:
+async def send_email(to: str, subject: str, body_html: str, reply_to: str = "", headers: dict = None) -> bool:
     cfg = _cfg()
     if not cfg["key"] or not to:
         logger.info("Email skipped (no RESEND_API_KEY or recipient): %s", subject)
@@ -47,6 +49,8 @@ async def send_email(to: str, subject: str, body_html: str, reply_to: str = "") 
     payload = {"from": cfg["sender"], "to": [to], "subject": subject, "html": body_html}
     if reply_to:
         payload["reply_to"] = reply_to
+    if headers:
+        payload["headers"] = headers
     return await asyncio.to_thread(_post, payload, cfg["key"])
 
 
@@ -93,8 +97,15 @@ def _button(href: str, text: str) -> str:
             f'</td></tr></table>')
 
 
-def _shell(preheader: str, band_label: str, inner: str) -> str:
+def _shell(preheader: str, band_label: str, inner: str, unsubscribe_url: str = "") -> str:
     site = _cfg()["site"]
+    # Marketing email must carry an unsubscribe link and a postal address (CAN-SPAM).
+    legal = ""
+    if unsubscribe_url:
+        legal = (f'<div style="height:12px;line-height:12px">&nbsp;</div>'
+                 f'<div style="font-family:{MONO};font-size:10px;letter-spacing:.1em;line-height:1.8;color:#6B6B6B">'
+                 f'{_e(_cfg()["postal"])}<br>You signed up at morroofficial.com. '
+                 f'<a href="{_e(unsubscribe_url)}" style="color:#A3A3A3">Unsubscribe</a></div>')
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
@@ -137,7 +148,7 @@ def _shell(preheader: str, band_label: str, inner: str) -> str:
     <a href="{site}/client-services" style="color:#A3A3A3;text-decoration:none">CONTACT</a>
   </div>
   <div style="height:14px;line-height:14px">&nbsp;</div>
-  <div style="font-family:{MONO};font-size:10px;letter-spacing:.14em;color:#6B6B6B">&copy; 2026 MORRO &middot; MORROOFFICIAL.COM</div>
+  <div style="font-family:{MONO};font-size:10px;letter-spacing:.14em;color:#6B6B6B">&copy; 2026 MORRO &middot; MORROOFFICIAL.COM</div>{legal}
 </td></tr>
 
 </table></td></tr></table></body></html>"""
@@ -290,3 +301,38 @@ async def contact_received(msg: dict):
     if cfg["owner"]:
         subject, body = owner_contact(msg)
         await send_email(cfg["owner"], subject, body, reply_to=msg.get("email", ""))
+
+
+def welcome_email(sub: dict) -> tuple:
+    site = _cfg()["site"]
+    unsub = f"{site}/unsubscribe?t={sub.get('token', '')}"
+    texts = sub.get("sms_status") in ("pending", "subscribed")
+    sms_note = (f'<div style="height:14px;line-height:14px">&nbsp;</div>'
+                f'<div style="font-family:{SANS};font-size:15px;line-height:1.7;color:{INK}">'
+                f'Drop-day texts are on for your number too. Reply STOP to any text to turn them off.</div>') if texts else ""
+    inner = f"""
+{_label("Inner circle")}
+<div style="height:14px;line-height:14px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:38px;font-weight:800;line-height:1;letter-spacing:-.01em;color:{INK};text-transform:uppercase">You're in.</div>
+<div style="height:22px;line-height:22px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:15px;line-height:1.7;color:{INK}">
+When the next drop opens, you hear first and you shop first. Expect a short note before each release, early access for the list, and restock alerts when sizes come back. Nothing else.
+</div>
+{sms_note}
+<div style="height:30px;line-height:30px">&nbsp;</div>
+{_button(site + "/lookbook", "See the lookbook")}
+<div style="height:24px;line-height:24px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:13px;line-height:1.6;color:{MUTED}">Tip: move this email to your Primary inbox so the drop alert doesn't land in Promotions.</div>
+"""
+    return ("You're in — MORRO", _shell("You hear first and shop first when the next drop opens.",
+                                        "Welcome", inner, unsubscribe_url=unsub))
+
+
+async def welcome(sub: dict):
+    cfg = _cfg()
+    subject, body = welcome_email(sub)
+    one_click = f"{cfg['api']}/api/unsubscribe/one-click?t={sub.get('token', '')}"
+    await send_email(sub.get("email", ""), subject, body, reply_to=cfg["owner"], headers={
+        "List-Unsubscribe": f"<{one_click}>",
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    })

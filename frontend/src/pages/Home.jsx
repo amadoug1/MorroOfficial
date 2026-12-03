@@ -115,7 +115,7 @@ function LockedTeaser({ number }) {
         </div>
         {notifyOpen ? (
           <div className="mt-[15px]">
-            <EmailCapture tag="drop-02" buttonLabel="NOTIFY ME" showSms={false} successText="YOU'RE ON THE LIST FOR DROP 02" />
+            <EmailCapture tag="drop-02" source="teaser" buttonLabel="NOTIFY ME" showSms={false} successText="YOU'RE ON THE LIST FOR DROP 02" />
           </div>
         ) : (
           <button data-testid={`notify-${number}`} className="btn-secondary w-full mt-[15px]" style={{ height: 48 }} onClick={() => setNotifyOpen(true)}>
@@ -274,7 +274,7 @@ export default function Home() {
           First access, drop dates and restocks. Straight to your inbox.
         </p>
         <div style={{ maxWidth: 560 }}>
-          <EmailCapture tag="drop-02-list" buttonLabel="JOIN" big successText="YOU'RE ON THE LIST. WATCH YOUR INBOX ON DROP DAY." />
+          <EmailCapture tag="drop-02-list" source="home" buttonLabel="JOIN" big successText="YOU'RE ON THE LIST. WATCH YOUR INBOX ON DROP DAY." />
         </div>
       </section>
     </div>

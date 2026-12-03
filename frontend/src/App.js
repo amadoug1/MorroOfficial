@@ -20,6 +20,9 @@ import Admin from "@/pages/Admin";
 import DropMode from "@/pages/DropMode";
 import { PaymentSuccess, PaymentCancel } from "@/pages/PaymentPages";
 import NotFound from "@/pages/NotFound";
+import Unsubscribe from "@/pages/Unsubscribe";
+import { InnerCircle } from "@/components/InnerCircle";
+import { captureUtm } from "@/lib/consent";
 import { Intro } from "@/components/Intro";
 import { RouteLoader, PageFade } from "@/components/RouteLoader";
 import { FilmGrain, ScrollStar, MagneticButtons, FlyToBag } from "@/components/Experience";
@@ -35,7 +38,9 @@ function ScrollToTop() {
 function Gate({ children }) {
   const { settings, siteLocked } = useStore();
   const { pathname } = useLocation();
-  const isAdminRoute = pathname.startsWith("/admin") || pathname.startsWith("/account") || pathname.startsWith("/payment");
+  // Staff pages, payment returns and the legal pages stay reachable during Drop Mode
+  // (the signup form links to the privacy policy and SMS terms).
+  const isAdminRoute = ["/admin", "/account", "/payment", "/privacy", "/sms-terms", "/unsubscribe"].some((p) => pathname.startsWith(p));
 
   // Wait for settings so locked visitors never request store data.
   if (!settings && !isAdminRoute) return null;
@@ -62,7 +67,9 @@ function PreviewBar() {
 
 function Layout() {
   useEffect(() => {
+    captureUtm();
     const lenis = new Lenis({ lerp: 0.09, smoothWheel: true });
+    window.__lenis = lenis;
     let raf;
     const loop = (time) => {
       lenis.raf(time);
@@ -72,6 +79,7 @@ function Layout() {
     return () => {
       cancelAnimationFrame(raf);
       lenis.destroy();
+      window.__lenis = null;
     };
   }, []);
 
@@ -93,6 +101,7 @@ function Layout() {
         <MenuDrawer />
         <CartDrawer />
         <SearchOverlay />
+        <InnerCircle />
         <RouteLoader />
         <main>
           <PageFade>
@@ -106,6 +115,8 @@ function Layout() {
             <Route path="/privacy" element={<InfoPage page="privacy" />} />
             <Route path="/shipping" element={<InfoPage page="shipping" />} />
             <Route path="/returns" element={<InfoPage page="returns" />} />
+            <Route path="/sms-terms" element={<InfoPage page="sms" />} />
+            <Route path="/unsubscribe" element={<Unsubscribe />} />
             <Route path="/account" element={<Account />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/payment/success" element={<PaymentSuccess />} />

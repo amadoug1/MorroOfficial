@@ -4,6 +4,7 @@ import { Wordmark } from "./Logo";
 import { Star, EASE, useReducedMotion } from "./Star";
 import { Scramble, LiveClock } from "./Experience";
 import { PatchSignoff } from "./PatchSignoff";
+import { EmailCapture } from "./EmailCapture";
 
 function FooterWordmark() {
   const reduced = useReducedMotion();
@@ -23,7 +24,7 @@ function FooterWordmark() {
 
 const COLUMNS = [
   ["SHOP", [["Drop 01", "/shop?collection=drop-1"], ["Lookbook", "/lookbook"]]],
-  ["HELP", [["Shipping", "/shipping"], ["Returns", "/returns"], ["Privacy", "/privacy"], ["Contact", "/client-services"]]],
+  ["HELP", [["Shipping", "/shipping"], ["Returns", "/returns"], ["Privacy", "/privacy"], ["SMS Terms", "/sms-terms"], ["Contact", "/client-services"]]],
   ["FOLLOW", [["Instagram @morroxxvl", "https://www.instagram.com/morroxxvl/"]]],
 ];
 
@@ -34,7 +35,8 @@ export function Footer() {
     <PatchSignoff />
     <footer data-testid="footer" style={{ background: "var(--black)", color: "var(--paper)" }}>
       <div className="px-[20px] md:px-[40px] pt-[60px] pb-[30px]">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-[40px] mb-[60px] max-w-[900px]">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-[50px] mb-[60px]">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-[40px] max-w-[900px]">
           {COLUMNS.map(([title, links]) => (
             <div key={title}>
               <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted-dark)" }}>{title}</p>
@@ -55,6 +57,12 @@ export function Footer() {
               </ul>
             </div>
           ))}
+        </div>
+        <div data-testid="footer-signup">
+          <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted-dark)" }}>THE INNER CIRCLE</p>
+          <p className="t-mono-sm mb-[18px]" style={{ color: "var(--paper)", lineHeight: 1.6 }}>EARLY ACCESS TO EVERY DROP. RESTOCKS FIRST.</p>
+          <EmailCapture source="footer" tag="footer" dark compact buttonLabel="JOIN" successText="YOU'RE IN. WATCH YOUR INBOX." smsLabel="ALSO TEXT ME WHEN IT DROPS" />
+        </div>
         </div>
         <p className="t-mono-sm flex items-center mb-[25px]" style={{ gap: 10, color: "var(--paper)", letterSpacing: "0.14em" }} data-testid="footer-slogan">
           <Star size={18} spinning spinDuration={10} />

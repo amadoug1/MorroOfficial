@@ -20,6 +20,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Respons
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
+import audience
 import notify
 
 mongo_url = os.environ['MONGO_URL']
@@ -111,12 +112,6 @@ class CheckoutRequest(BaseModel):
     origin_url: str
 
 
-class NewsletterRequest(BaseModel):
-    email: EmailStr
-    phone: str = ""
-    tag: str = "general"
-
-
 class SettingsUpdate(BaseModel):
     drop_mode: Optional[bool] = None
     drop_label: Optional[str] = None
@@ -127,6 +122,7 @@ class SettingsUpdate(BaseModel):
     shipping_fee: Optional[float] = None
     wild_images: Optional[List[str]] = None
     teasers: Optional[List[dict]] = None
+    popup: Optional[dict] = None
 
 
 class UnlockRequest(BaseModel):
@@ -148,6 +144,15 @@ DEFAULT_SETTINGS = {
         {"number": "003", "label": "CLASSIFIED", "image": ""},
         {"number": "004", "label": "CLASSIFIED", "image": ""},
     ],
+    # The "Inner circle" signup sheet. Every field is editable in Studio → Subscribers.
+    "popup": {
+        "enabled": True,
+        "delay_seconds": 12,
+        "headline": "JOIN THE INNER CIRCLE",
+        "body": "Shop every drop before the public. Early access, drop dates and restocks — nothing else.",
+        "button": "GET EARLY ACCESS",
+        "image": "/brand/hoodie-02-front.jpg",
+    },
 }
 
 
@@ -358,19 +363,6 @@ async def delete_product(product_id: str, user: dict = Depends(get_current_admin
     return {"ok": True}
 
 
-# ---------- Newsletter / Contact ----------
-
-@api_router.post("/newsletter")
-async def subscribe(req: NewsletterRequest):
-    email = req.email.lower().strip()
-    existing = await db.newsletter.find_one({"email": email, "tag": req.tag})
-    if existing:
-        await db.newsletter.update_one({"_id": existing["_id"]}, {"$set": {"phone": req.phone, "updated_at": datetime.now(timezone.utc).isoformat()}})
-    else:
-        await db.newsletter.insert_one({"email": email, "phone": req.phone, "tag": req.tag, "created_at": datetime.now(timezone.utc).isoformat()})
-    return {"ok": True}
-
-
 # ---------- Settings / Drop Mode ----------
 
 async def get_settings_doc() -> dict:
@@ -378,6 +370,11 @@ async def get_settings_doc() -> dict:
     if not doc:
         doc = {"key": "site", **DEFAULT_SETTINGS}
         await db.settings.insert_one(doc)
+    # Settings added after launch fall back to their defaults until the owner saves them.
+    for k, v in DEFAULT_SETTINGS.items():
+        doc.setdefault(k, v)
+    if isinstance(doc.get("popup"), dict):
+        doc["popup"] = {**DEFAULT_SETTINGS["popup"], **doc["popup"]}
     return doc
 
 
@@ -433,14 +430,6 @@ async def unlock_drop(req: UnlockRequest, response: Response):
     response.set_cookie(key="drop_pass", value=token, httponly=True, secure=True,
                         samesite="none", max_age=DROP_PASS_HOURS * 3600, path="/")
     return {"ok": True, "token": token}
-
-
-@api_router.get("/newsletter")
-async def list_subscribers(user: dict = Depends(get_current_admin)):
-    docs = await db.newsletter.find({}).sort("created_at", -1).to_list(500)
-    for d in docs:
-        d["id"] = str(d.pop("_id"))
-    return docs
 
 
 @api_router.post("/contact")
@@ -518,6 +507,11 @@ async def finalize_order(session) -> Optional[dict]:
         {"session_id": sid, "emails_sent": {"$ne": True}}, {"$set": {"emails_sent": True}}, return_document=True)
     if order:
         await notify.order_paid(order)
+        opted_in = _get(_get(session, "consent", {}), "promotions") == "opt_in"
+        try:
+            await audience.record_buyer(db, order, opted_in)
+        except Exception as e:  # noqa: BLE001 — the list must never block an order
+            logger.error("Could not add buyer to the list: %s", e)
     return await db.orders.find_one({"session_id": sid})
 
 
@@ -583,7 +577,7 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
     order_id = str(result.inserted_id)
     try:
         origin = safe_origin(req.origin_url)
-        session = stripe.checkout.Session.create(
+        params = dict(
             line_items=line_items,
             mode="payment",
             success_url=f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
@@ -594,6 +588,15 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             phone_number_collection={"enabled": True},
             billing_address_collection="auto",
         )
+        try:
+            # "Keep me updated" box at checkout; buyers who tick it join the list.
+            session = stripe.checkout.Session.create(**params, consent_collection={"promotions": "auto"})
+        except stripe.error.InvalidRequestError as e:
+            if "consent_collection" not in str(e):
+                raise
+            # Stripe needs its Checkout terms accepted once in the dashboard before this works.
+            logger.warning("Checkout opt-in box unavailable, selling without it: %s", e)
+            session = stripe.checkout.Session.create(**params)
     except stripe.error.StripeError as e:
         logger.error("Stripe error: %s", e)
         raise HTTPException(status_code=500, detail="Checkout is temporarily unavailable. Please try again in a few minutes.")
@@ -678,8 +681,10 @@ async def startup():
     try:
         await db.users.create_index("email", unique=True)
         await db.products.create_index("slug", unique=True)
+        await audience.ensure_indexes(db)
+        await audience.migrate_legacy(db)
     except Exception as e:
-        logger.error("index creation: %s", e)
+        logger.error("startup setup: %s", e)
 
 
 @app.on_event("shutdown")
@@ -693,6 +698,7 @@ async def shutdown_db_client():
 
 
 app.include_router(api_router)
+app.include_router(audience.build_router(db, get_current_admin))
 
 app.add_middleware(
     CORSMiddleware,

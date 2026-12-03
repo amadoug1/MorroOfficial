@@ -32,6 +32,19 @@ export const PAGES = {
       ["FINAL SALE", "Items marked final sale, and orders placed with a discount of 30% or more, can't be returned."],
     ],
   },
+  sms: {
+    title: "SMS TERMS",
+    sections: [
+      ["PROGRAM", "MORRO Drop Alerts. Recurring automated marketing texts about new drops, early access and restocks."],
+      ["HOW TO JOIN", "Enter your mobile number in a MORRO signup form and agree to the terms shown next to it. Consent is not a condition of purchase."],
+      ["FREQUENCY", "Message frequency varies, usually a few messages around each drop."],
+      ["COST", "Message and data rates may apply, depending on your mobile plan."],
+      ["STOP", "Reply STOP to any message to unsubscribe. You'll get one text confirming you've been removed, and no more after that. You can also opt out from the unsubscribe link in any MORRO email."],
+      ["HELP", `Reply HELP to any message for help, or email ${CONTACT_EMAIL}.`],
+      ["CARRIERS", "Carriers are not liable for delayed or undelivered messages."],
+      ["PRIVACY", "We never sell or share your mobile number or consent with third parties for their marketing. See our Privacy Policy."],
+    ],
+  },
   privacy: {
     title: "LEGAL & PRIVACY",
     sections: [
@@ -39,8 +52,10 @@ export const PAGES = {
       ["PAYMENTS", "Payments are processed securely by Stripe. Your card details go directly to Stripe and never touch our servers."],
       ["HOW WE USE IT", "We use your information only to fulfil orders, provide customer support and — if you've opted in — send drop announcements. We never sell your data or share it with third parties for their own marketing."],
       ["WHO WE SHARE IT WITH", "Only the services that run the store: Stripe (payments), our hosting and email providers, and the carrier delivering your parcel."],
-      ["YOUR CHOICES", `You can unsubscribe from emails at any time using the link in any message. To get a copy of your data, or to have it deleted, email ${CONTACT_EMAIL}.`],
-      ["COOKIES", "We use essential storage to keep your bag, region choice and session working. We don't use advertising cookies."],
+      ["TEXT MESSAGES", "If you opt in to texts, we use your mobile number only to send drop alerts and restocks. No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. Text messaging opt-in data and consent will not be shared with any third parties. See our SMS Terms for details."],
+      ["YOUR CHOICES", `Unsubscribe from emails any time with the link at the bottom of every email. Reply STOP to any text to stop texts. To get a copy of your data, or to have it deleted, email ${CONTACT_EMAIL}.`],
+      ["RECORDS", "When you join our list we keep a record of what you agreed to, when, and the page you signed up on. This is how we prove consent and honour unsubscribes."],
+      ["COOKIES", "We use essential storage to keep your bag and session working and to remember whether you've already joined our list. We don't use advertising cookies."],
       ["CONTACT", `Questions about this policy? Email ${CONTACT_EMAIL}.`],
     ],
   },

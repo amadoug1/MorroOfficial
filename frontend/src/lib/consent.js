@@ -1,0 +1,91 @@
+// Signup wording and helpers shared by every form on the site.
+// The backend stores its own copy of this wording with each signup, so if you change
+// the text here, bump CONSENT_VERSION in backend/audience.py to match.
+import { api } from "./store";
+
+export const EMAIL_CONSENT =
+  "By joining, you agree to receive emails from MORRO about drops, restocks and news. Unsubscribe any time.";
+
+export const SMS_CONSENT =
+  "By submitting your number, you agree to receive recurring automated marketing text messages (such as drop alerts and restocks) from MORRO at the number provided. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to cancel.";
+
+const STATE_KEY = "morro_list";
+const UTM_KEY = "morro_utm";
+
+// Remember first-touch campaign info (e.g. ?utm_source=instagram) so the owner can see
+// which posts bring in subscribers.
+export function captureUtm() {
+  try {
+    if (sessionStorage.getItem(UTM_KEY)) return;
+    const p = new URLSearchParams(window.location.search);
+    const utm = {};
+    ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref"].forEach((k) => {
+      if (p.get(k)) utm[k] = p.get(k);
+    });
+    sessionStorage.setItem(UTM_KEY, JSON.stringify(utm));
+  } catch { /* storage unavailable */ }
+}
+
+function utm() {
+  try {
+    return JSON.parse(sessionStorage.getItem(UTM_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function listState() {
+  try {
+    return JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function setListState(patch) {
+  try {
+    localStorage.setItem(STATE_KEY, JSON.stringify({ ...listState(), ...patch, at: Date.now() }));
+  } catch { /* storage unavailable */ }
+}
+
+export function validEmail(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v || "").trim());
+}
+
+export function validUsPhone(v) {
+  let d = (v || "").replace(/\D/g, "");
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  return d.length === 10 && !"01".includes(d[0]);
+}
+
+// Formats as the shopper types: (215) 555-0134
+export function formatPhone(v) {
+  let d = (v || "").replace(/\D/g, "");
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  d = d.slice(0, 10);
+  if (d.length < 4) return d;
+  if (d.length < 7) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
+
+export async function subscribe({ email, phone = "", sms = false, source, tag = "", website = "" }) {
+  const { data } = await api.post("/subscribe", {
+    email: email.trim(),
+    phone: sms ? phone : "",
+    sms_consent: sms,
+    source,
+    tag,
+    page: window.location.pathname,
+    utm: utm(),
+    website,
+  });
+  setListState({ email: true, ...(sms ? { sms: true } : {}) });
+  return data;
+}
+
+export function errorText(err) {
+  const d = err?.response?.data?.detail;
+  if (typeof d === "string") return d.toUpperCase();
+  if (err?.response?.status === 422) return "ENTER A VALID EMAIL ADDRESS";
+  return "SOMETHING WENT WRONG — TRY AGAIN";
+}

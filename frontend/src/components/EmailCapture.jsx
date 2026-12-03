@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { api } from "../lib/store";
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+import { EMAIL_CONSENT, SMS_CONSENT, errorText, formatPhone, subscribe, validEmail, validUsPhone } from "@/lib/consent";
 import { Star, EASE, useReducedMotion } from "./Star";
 
 function StarBurst({ show }) {
@@ -29,7 +30,8 @@ function StarBurst({ show }) {
 }
 
 export function EmailCapture({
-  tag = "general",
+  tag = "",
+  source = "other",
   dark = false,
   buttonLabel = "JOIN",
   successText = "THANK YOU",
@@ -37,10 +39,13 @@ export function EmailCapture({
   showSms = true,
   smsLabel = "ALSO TEXT ME ON DROP DAY",
   big = false,
+  compact = false,
 }) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [sms, setSms] = useState(false);
+  const [hp, setHp] = useState("");
+  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [burst, setBurst] = useState(false);
   const [error, setError] = useState("");
@@ -48,38 +53,53 @@ export function EmailCapture({
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (!email || !email.includes("@")) {
-      setError("PLEASE ENTER A VALID EMAIL");
+    if (!validEmail(email)) {
+      setError("ENTER A VALID EMAIL ADDRESS");
       return;
     }
+    if (sms && !validUsPhone(phone)) {
+      setError("ENTER A VALID US MOBILE NUMBER");
+      return;
+    }
+    setBusy(true);
     try {
-      await api.post("/newsletter", { email, phone: sms ? phone : "", tag });
+      await subscribe({ email, phone, sms, source, tag, website: hp });
       setDone(true);
       setBurst(true);
       setTimeout(() => setBurst(false), 800);
-    } catch {
-      setError("SOMETHING WENT WRONG — TRY AGAIN");
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   const border = dark ? "#5A5A5A" : "var(--ink)";
   const textColor = dark ? "var(--paper)" : "var(--ink)";
+  const fine = { fontSize: 10.5, lineHeight: 1.6, color: dark ? "var(--muted-dark)" : "var(--muted)" };
+  const linkStyle = { textDecoration: "underline", textUnderlineOffset: 2 };
+  const h = compact ? 46 : big ? 56 : 52;
 
   return (
     <div className="w-full">
-      <form onSubmit={submit} data-testid={`email-capture-${tag}`}>
+      <form onSubmit={submit} noValidate data-testid={`email-capture-${tag || source}`}>
+        <input tabIndex={-1} autoComplete="off" aria-hidden value={hp} onChange={(e) => setHp(e.target.value)}
+          name="website" style={{ position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }} />
         <div className="flex" style={{ gap: 0 }}>
-          <span className={`u-input ${dark ? "u-input-dark" : ""} flex-1`}>
+          <span className={`u-input ${dark ? "u-input-dark" : ""} flex-1 min-w-0`}>
             <input
-              data-testid={`email-input-${tag}`}
+              data-testid={`email-input-${tag || source}`}
               type="email"
+              autoComplete="email"
+              inputMode="email"
+              aria-label="Email address"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setError(""); }}
               placeholder="EMAIL ADDRESS"
               className="t-mono-sm w-full outline-none px-[15px]"
               disabled={done}
               style={{
-                height: big ? 56 : 52,
+                height: h,
                 border: `1px solid ${border}`,
                 borderRight: "none",
                 background: dark ? "transparent" : "var(--paper)",
@@ -90,12 +110,12 @@ export function EmailCapture({
           <span className="relative shrink-0">
             <button
               type="submit"
-              data-testid={`email-submit-${tag}`}
+              data-testid={`email-submit-${tag || source}`}
               className="font-display"
-              disabled={done}
+              disabled={done || busy}
               style={{
-                height: big ? 56 : 52,
-                padding: "0 28px",
+                height: h,
+                padding: compact ? "0 18px" : "0 28px",
                 fontWeight: 700,
                 fontSize: 13,
                 textTransform: "uppercase",
@@ -104,43 +124,55 @@ export function EmailCapture({
                 border: `1px solid ${dark ? "var(--paper)" : "var(--ink)"}`,
               }}
             >
-              {done ? successButton : buttonLabel}
+              {done ? successButton : busy ? "…" : buttonLabel}
             </button>
             <StarBurst show={burst} />
           </span>
         </div>
         {showSms && !done && (
-          <label className="t-mono-xs flex items-center mt-[15px]" style={{ gap: 10, color: dark ? "var(--muted-dark)" : "var(--muted)" }}>
+          <label className="t-mono-xs flex items-center mt-[15px] cursor-pointer" style={{ gap: 10, color: dark ? "var(--muted-dark)" : "var(--muted)" }}>
             <input
               type="checkbox"
-              data-testid={`sms-checkbox-${tag}`}
+              data-testid={`sms-checkbox-${tag || source}`}
               checked={sms}
-              onChange={(e) => setSms(e.target.checked)}
+              onChange={(e) => { setSms(e.target.checked); setError(""); }}
               style={{ width: 14, height: 14, accentColor: dark ? "#fff" : "#111" }}
             />
             {smsLabel}
           </label>
         )}
         {showSms && sms && !done && (
-          <input
-            data-testid={`phone-input-${tag}`}
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="PHONE NUMBER"
-            className="t-mono-sm w-full outline-none px-[15px] mt-[10px]"
-            style={{
-              height: 52,
-              border: `1px solid ${border}`,
-              background: dark ? "transparent" : "var(--paper)",
-              color: textColor,
-            }}
-          />
+          <>
+            <input
+              data-testid={`phone-input-${tag || source}`}
+              type="tel"
+              autoComplete="tel-national"
+              inputMode="tel"
+              aria-label="Mobile number"
+              value={phone}
+              onChange={(e) => { setPhone(formatPhone(e.target.value)); setError(""); }}
+              placeholder="MOBILE NUMBER (US)"
+              className="t-mono-sm w-full outline-none px-[15px] mt-[10px]"
+              style={{
+                height: 52,
+                border: `1px solid ${border}`,
+                background: dark ? "transparent" : "var(--paper)",
+                color: textColor,
+              }}
+            />
+            <p className="mt-[10px]" style={fine} data-testid="sms-consent-text">
+              {SMS_CONSENT} See our <Link to="/sms-terms" style={linkStyle}>SMS Terms</Link> and <Link to="/privacy" style={linkStyle}>Privacy Policy</Link>.
+            </p>
+          </>
         )}
-        {error && <p className="t-mono-xs mt-[10px]" data-testid={`email-error-${tag}`} style={{ color: dark ? "var(--paper)" : "var(--ink)" }}>{error}</p>}
-        {done && (
+        {error && <p role="alert" className="t-mono-xs mt-[10px]" data-testid={`email-error-${tag || source}`} style={{ color: dark ? "var(--paper)" : "var(--ink)" }}>{error}</p>}
+        {done ? (
           <p className="t-mono-xs mt-[10px]" data-testid="email-capture-success" style={{ color: dark ? "var(--muted-dark)" : "var(--muted)" }}>
             {successText}
+          </p>
+        ) : (
+          <p className="mt-[10px]" style={fine}>
+            {EMAIL_CONSENT} <Link to="/privacy" style={linkStyle}>Privacy Policy</Link>.
           </p>
         )}
       </form>

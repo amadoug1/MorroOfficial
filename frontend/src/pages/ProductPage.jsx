@@ -8,6 +8,7 @@ import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, useReducedMotion } 
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { FIT_NOTES, SHIPPING_SUMMARY } from "@/lib/policies";
+import { EmailCapture } from "../components/EmailCapture";
 
 function Accordion({ title, children, id, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -389,8 +390,8 @@ export default function ProductPage() {
                       ? "SOLD OUT"
                       : sizeStock <= 3
                       ? `ONLY ${sizeStock} LEFT`
-                      : "IN STOCK · [SHIPS IN X DAYS]"
-                    : "IN STOCK · [SHIPS IN X DAYS]"}
+                      : "IN STOCK · SHIPS IN 2–4 BUSINESS DAYS"
+                    : "IN STOCK · SHIPS IN 2–4 BUSINESS DAYS"}
                   {sizeStock !== null && sizeStock !== undefined && sizeStock > 0 && sizeStock <= 3 && (
                     <span className="badge badge-lowstock ml-[8px]">LOW STOCK</span>
                   )}
@@ -409,6 +410,22 @@ export default function ProductPage() {
                   {product.sold_out ? "SOLD OUT" : size ? `ADD TO BAG — ${size}` : "SELECT A SIZE"}
                 </button>
               </span>
+
+              {(product.sold_out || sizeStock === 0) && (
+                <div className="mt-[20px] p-[20px]" style={{ background: "var(--studio)" }} data-testid="restock-alert">
+                  <p className="t-mono-sm mb-[6px]">{product.sold_out ? "GET IT WHEN IT'S BACK" : `SIZE ${size} WHEN IT'S BACK`}</p>
+                  <p className="t-mono-xs mb-[15px]" style={{ color: "var(--muted)" }}>RESTOCKS GO TO THE LIST FIRST.</p>
+                  <EmailCapture
+                    key={`${product.slug}-${size || "all"}`}
+                    source="restock"
+                    tag={`restock:${product.slug}${product.sold_out || !size ? "" : `:${size}`}`}
+                    buttonLabel="NOTIFY ME"
+                    compact
+                    smsLabel="ALSO TEXT ME WHEN IT'S BACK"
+                    successText="YOU'LL HEAR FIRST WHEN IT'S BACK."
+                  />
+                </div>
+              )}
 
               <div className="mt-[40px]">
                 <Accordion title="DETAILS" id="details" defaultOpen>

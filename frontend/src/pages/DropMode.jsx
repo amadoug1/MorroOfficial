@@ -173,6 +173,7 @@ export default function DropMode() {
         <div className="w-full" style={{ maxWidth: 480 }}>
           <EmailCapture
             tag="early-access"
+            source="drop-page"
             dark
             buttonLabel="GET EARLY ACCESS"
             successText="YOU'RE ON THE LIST. WATCH YOUR INBOX ON DROP DAY."
