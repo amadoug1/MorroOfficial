@@ -22,6 +22,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 
 import audience
 import notify
+import studio
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -79,6 +80,8 @@ class Product(BaseDocument):
     sizes: List[str] = Field(default_factory=lambda: ["S", "M", "L", "XL"])
     collections: List[str] = Field(default_factory=list)
     sold_out: bool = False
+    hidden: bool = False
+    stock: dict = Field(default_factory=dict)  # {"S": 4, "M": 0}; empty = not tracked
     sort_order: int = 0
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -95,6 +98,8 @@ class ProductCreate(BaseModel):
     sizes: List[str] = Field(default_factory=lambda: ["S", "M", "L", "XL"])
     collections: List[str] = Field(default_factory=list)
     sold_out: bool = False
+    hidden: bool = False
+    stock: dict = Field(default_factory=dict)
 
 
 class CartLine(BaseModel):
@@ -123,6 +128,11 @@ class SettingsUpdate(BaseModel):
     wild_images: Optional[List[str]] = None
     teasers: Optional[List[dict]] = None
     popup: Optional[dict] = None
+    content: Optional[dict] = None
+
+
+class ProductOrder(BaseModel):
+    ids: List[str]
 
 
 class UnlockRequest(BaseModel):
@@ -153,6 +163,8 @@ DEFAULT_SETTINGS = {
         "button": "GET EARLY ACCESS",
         "image": "/brand/hoodie-02-front.jpg",
     },
+    # Homepage / about copy and photos. Empty values fall back to the built-in text on the site.
+    "content": {},
 }
 
 
@@ -303,6 +315,19 @@ def product_public(doc: dict) -> dict:
     return doc
 
 
+def clean_product(p: "ProductCreate") -> dict:
+    doc = p.model_dump()
+    stock = {}
+    for size, qty in (doc.get("stock") or {}).items():
+        if size in doc.get("sizes", []) and qty not in (None, ""):
+            try:
+                stock[size] = max(0, int(qty))
+            except (TypeError, ValueError):
+                continue
+    doc["stock"] = stock
+    return doc
+
+
 @api_router.get("/products")
 async def list_products(
     category: Optional[str] = None,
@@ -318,7 +343,9 @@ async def list_products(
         query["collections"] = collection
     if q:
         query["name"] = {"$regex": q, "$options": "i"}
-    cursor = db.products.find(query).sort("sort_order", 1)
+    if not include_all:
+        query["hidden"] = {"$ne": True}
+    cursor = db.products.find(query).sort([("sort_order", 1), ("created_at", 1)])
     docs = await cursor.to_list(200)
     return [product_public(d) for d in docs]
 
@@ -333,8 +360,12 @@ async def get_product(slug: str, _open: None = Depends(require_site_open)):
 
 @api_router.post("/products")
 async def create_product(p: ProductCreate, user: dict = Depends(get_current_admin)):
-    slug = p.name.lower().replace(" ", "-").replace("'", "") + "-" + datetime.now(timezone.utc).strftime("%H%M%S")
-    doc = p.model_dump()
+    import re as _re
+    base = _re.sub(r"[^a-z0-9]+", "-", p.name.lower()).strip("-") or "product"
+    slug, n = base, 2
+    while await db.products.find_one({"slug": slug}, {"_id": 1}):
+        slug, n = f"{base}-{n}", n + 1
+    doc = clean_product(p)
     doc["slug"] = slug
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
     count = await db.products.count_documents({})
@@ -347,7 +378,7 @@ async def create_product(p: ProductCreate, user: dict = Depends(get_current_admi
 @api_router.put("/products/{product_id}")
 async def update_product(product_id: str, p: ProductCreate, user: dict = Depends(get_current_admin)):
     from bson import ObjectId
-    result = await db.products.update_one({"_id": ObjectId(product_id)}, {"$set": p.model_dump()})
+    result = await db.products.update_one({"_id": ObjectId(product_id)}, {"$set": clean_product(p)})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
     doc = await db.products.find_one({"_id": ObjectId(product_id)})
@@ -373,6 +404,8 @@ async def get_settings_doc() -> dict:
     # Settings added after launch fall back to their defaults until the owner saves them.
     for k, v in DEFAULT_SETTINGS.items():
         doc.setdefault(k, v)
+    if not isinstance(doc.get("content"), dict):
+        doc["content"] = {}
     if isinstance(doc.get("popup"), dict):
         doc["popup"] = {**DEFAULT_SETTINGS["popup"], **doc["popup"]}
     return doc
@@ -506,6 +539,7 @@ async def finalize_order(session) -> Optional[dict]:
     order = await db.orders.find_one_and_update(
         {"session_id": sid, "emails_sent": {"$ne": True}}, {"$set": {"emails_sent": True}}, return_document=True)
     if order:
+        await take_stock(order)
         await notify.order_paid(order)
         opted_in = _get(_get(session, "consent", {}), "promotions") == "opt_in"
         try:
@@ -513,6 +547,23 @@ async def finalize_order(session) -> Optional[dict]:
         except Exception as e:  # noqa: BLE001 — the list must never block an order
             logger.error("Could not add buyer to the list: %s", e)
     return await db.orders.find_one({"session_id": sid})
+
+
+async def take_stock(order: dict):
+    """Count paid items out of stock. Sizes that hit zero sell out on their own."""
+    from bson import ObjectId
+    for i in order.get("items", []):
+        try:
+            pid = ObjectId(i.get("product_id"))
+        except Exception:
+            continue
+        key = f"stock.{i.get('size')}"
+        await db.products.update_one({"_id": pid, key: {"$type": "number"}}, {"$inc": {key: -int(i.get("qty", 1))}})
+        prod = await db.products.find_one({"_id": pid}, {"stock": 1, "sizes": 1})
+        stock = (prod or {}).get("stock") or {}
+        sizes = (prod or {}).get("sizes") or list(stock)
+        if stock and sizes and all(isinstance(stock.get(sz), (int, float)) and stock.get(sz) <= 0 for sz in sizes):
+            await db.products.update_one({"_id": pid}, {"$set": {"sold_out": True}})
 
 
 @api_router.post("/checkout")
@@ -536,6 +587,11 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             raise HTTPException(status_code=400, detail=f"{prod['name']} is sold out")
         if prod.get("sizes") and item.size not in prod["sizes"]:
             raise HTTPException(status_code=400, detail=f"Size {item.size} isn't available for {prod['name']}")
+        left = (prod.get("stock") or {}).get(item.size)
+        if isinstance(left, (int, float)) and left < item.qty:
+            raise HTTPException(status_code=400, detail=(
+                f"{prod['name']} in {item.size} is sold out" if left <= 0
+                else f"Only {int(left)} left of {prod['name']} in {item.size}"))
         unit_cents = int(round(prod["price"] * 100))
         total_cents += unit_cents * item.qty
         order_items.append({
@@ -639,6 +695,17 @@ async def stripe_webhook(request: Request):
     return {"status": "ok"}
 
 
+@api_router.put("/admin/products/order")
+async def reorder_products(req: ProductOrder, user: dict = Depends(get_current_admin)):
+    from bson import ObjectId
+    for n, pid in enumerate(req.ids):
+        try:
+            await db.products.update_one({"_id": ObjectId(pid)}, {"$set": {"sort_order": n + 1}})
+        except Exception:
+            continue
+    return {"ok": True}
+
+
 @api_router.get("/orders")
 async def list_orders(user: dict = Depends(get_current_admin)):
     docs = await db.orders.find({}).sort("created_at", -1).to_list(100)
@@ -678,6 +745,7 @@ async def seed_products():
 async def startup():
     app.state.seed_task = asyncio.create_task(seed_admin())
     app.state.product_task = asyncio.create_task(seed_products())
+    app.state.scheduler = asyncio.create_task(studio_router.scheduler())
     try:
         await db.users.create_index("email", unique=True)
         await db.products.create_index("slug", unique=True)
@@ -689,7 +757,8 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    for task in (getattr(app.state, "seed_task", None), getattr(app.state, "product_task", None)):
+    for task in (getattr(app.state, "seed_task", None), getattr(app.state, "product_task", None),
+                 getattr(app.state, "scheduler", None)):
         if task:
             task.cancel()
             with suppress(asyncio.CancelledError):
@@ -699,6 +768,8 @@ async def shutdown_db_client():
 
 app.include_router(api_router)
 app.include_router(audience.build_router(db, get_current_admin))
+studio_router = studio.build_router(db, get_current_admin, get_settings_doc)
+app.include_router(studio_router)
 
 app.add_middleware(
     CORSMiddleware,

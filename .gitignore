@@ -89,3 +89,4 @@ android-sdk/
 
 # Local key files
 .stripe_*
+.resend_*

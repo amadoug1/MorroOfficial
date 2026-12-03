@@ -16,7 +16,7 @@ import About from "@/pages/About";
 import ClientServices from "@/pages/ClientServices";
 import InfoPage from "@/pages/InfoPage";
 import Account from "@/pages/Account";
-import Admin from "@/pages/Admin";
+import Studio from "@/studio/Studio";
 import DropMode from "@/pages/DropMode";
 import { PaymentSuccess, PaymentCancel } from "@/pages/PaymentPages";
 import NotFound from "@/pages/NotFound";
@@ -118,7 +118,7 @@ function Layout() {
             <Route path="/sms-terms" element={<InfoPage page="sms" />} />
             <Route path="/unsubscribe" element={<Unsubscribe />} />
             <Route path="/account" element={<Account />} />
-            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin" element={<Studio />} />
             <Route path="/payment/success" element={<PaymentSuccess />} />
             <Route path="/payment/cancel" element={<PaymentCancel />} />
             <Route path="*" element={<NotFound />} />

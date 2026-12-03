@@ -14,6 +14,8 @@ import { Scramble } from "../components/Experience";
 import { MonogramField } from "../components/Monogram";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { useStore } from "../lib/store";
+import { CONTENT_DEFAULTS } from "@/studio/Content";
 
 const ROTATING_WORDS = ["BETTER", "BOLDER", "GREATER", "YOURSELF"];
 
@@ -57,9 +59,7 @@ function RotatingWord() {
   );
 }
 
-/* 5a: scroll-highlight paragraph */
-const BRAND_PARAGRAPH =
-  "MORRO is about growth, evolution and becoming a better version of yourself. It's built for individuality and ambition, and for anyone who knows their past doesn't define their future. You're always becoming something greater.";
+/* 5a: scroll-highlight paragraph (text is editable in Studio → Site content) */
 
 function BrandSectionInner() {
   const ref = useRef(null);
@@ -67,7 +67,8 @@ function BrandSectionInner() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 80%", "end 40%"] });
   const [prog, setProg] = useState(0);
   useEffect(() => scrollYProgress.on("change", (v) => setProg(v)), [scrollYProgress]);
-  const words = BRAND_PARAGRAPH.split(" ");
+  const { settings } = useStore();
+  const words = (settings?.content?.brand_paragraph || CONTENT_DEFAULTS.brand_paragraph).split(" ");
 
   return (
     <div ref={ref}>

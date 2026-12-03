@@ -375,7 +375,8 @@ export default function ProductPage() {
                       key={s}
                       data-testid={`size-option-${s}`}
                       className={`size-chip ${size === s ? "selected" : ""} ${soldOut ? "soldout" : ""}`}
-                      onClick={() => !soldOut && setSize(s)}
+                      onClick={() => setSize(s)}
+                      aria-label={soldOut ? `${s}, sold out` : s}
                     >
                       <span>{s}</span>
                     </button>
@@ -401,13 +402,13 @@ export default function ProductPage() {
               <span ref={addBtnRef} className="block">
                 <button
                   data-testid="add-to-bag-button"
-                  className={size ? "btn-primary w-full" : "btn-disabled w-full"}
+                  className={size && sizeStock !== 0 ? "btn-primary w-full" : "btn-disabled w-full"}
                   style={{ height: 56 }}
                   onClick={add}
-                  disabled={product.sold_out}
+                  disabled={product.sold_out || sizeStock === 0}
                 >
-                  {size && !product.sold_out && <span className="btn-star"><Star size={16} /></span>}
-                  {product.sold_out ? "SOLD OUT" : size ? `ADD TO BAG — ${size}` : "SELECT A SIZE"}
+                  {size && !product.sold_out && sizeStock !== 0 && <span className="btn-star"><Star size={16} /></span>}
+                  {product.sold_out ? "SOLD OUT" : sizeStock === 0 ? `SIZE ${size} SOLD OUT` : size ? `ADD TO BAG — ${size}` : "SELECT A SIZE"}
                 </button>
               </span>
 

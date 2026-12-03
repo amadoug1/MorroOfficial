@@ -78,6 +78,8 @@ def _abs(site: str, path: str) -> str:
     """Absolute, email-sized image URL (the -640 variant for our own JPEGs)."""
     if not path:
         return ""
+    if "/api/media/" in path and path.endswith(".jpg") and not path.endswith("-sm.jpg"):
+        path = path[:-4] + "-sm.jpg"  # uploaded photos: the 720px copy is plenty for email
     if path.startswith("http"):
         return path
     if path.startswith("/brand/") and path.endswith(".jpg") and not path.endswith("-640.jpg"):
@@ -266,7 +268,7 @@ def owner_new_order(order: dict) -> tuple:
 {_totals(order)}
 {_two_col("Ship to", _address(order), "Customer", contact)}
 <div style="height:38px;line-height:38px">&nbsp;</div>
-{_button(site + "/admin?tab=orders", "Open in Studio")}
+{_button(site + "/admin?tab=orders&order=" + str(order.get("_id", "")), "Open in Studio")}
 """
     return (f"New order {num} — {_money(order.get('amount'))}",
             _shell(f"{order.get('customer_name', 'A customer')} ordered {len(order.get('items', []))} item(s).", "New order", inner))
@@ -337,3 +339,150 @@ async def welcome(sub: dict):
         "List-Unsubscribe": f"<{one_click}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     })
+
+
+# ---------- Shipping ----------
+
+CARRIERS = {
+    "usps": ("USPS", "https://tools.usps.com/go/TrackConfirmAction?tLabels={}"),
+    "ups": ("UPS", "https://www.ups.com/track?tracknum={}"),
+    "fedex": ("FedEx", "https://www.fedex.com/fedextrack/?trknbr={}"),
+    "dhl": ("DHL", "https://www.dhl.com/us-en/home/tracking/tracking-express.html?submit=1&tracking-id={}"),
+}
+
+
+def tracking_url(carrier: str, number: str) -> str:
+    c = CARRIERS.get((carrier or "").lower())
+    return c[1].format(number) if c and number else ""
+
+
+def shipped_email(order: dict) -> tuple:
+    num = order.get("order_number", "")
+    first = (order.get("customer_name") or "").split(" ")[0]
+    t = order.get("tracking") or {}
+    carrier = CARRIERS.get((t.get("carrier") or "").lower(), (t.get("carrier") or "", ""))[0]
+    url = tracking_url(t.get("carrier"), t.get("number"))
+    track = (f'{_e(carrier)} &middot; {_e(t.get("number"))}' if t.get("number") else "Tracking to follow")
+    inner = f"""
+<div class="h1" style="font-family:{SANS};font-size:34px;font-weight:800;line-height:1.02;letter-spacing:-.01em;color:{INK};text-transform:uppercase">It's on the way{', ' + _e(first) if first else ''}.</div>
+<div style="height:16px;line-height:16px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:15px;line-height:1.65;color:#444">Your order has left the studio. Most orders arrive in 3–7 business days.</div>
+<div style="height:22px;line-height:22px">&nbsp;</div>
+{_label(f"Order {num}", INK)}
+<div style="height:26px;line-height:26px">&nbsp;</div>
+{_progress(2)}
+<div style="height:34px;line-height:34px">&nbsp;</div>
+{_items(order)}
+{_two_col("Shipping to", _address(order), "Tracking", track)}
+<div style="height:38px;line-height:38px">&nbsp;</div>
+{_button(url, "Track your order") if url else ""}
+<div style="height:26px;line-height:26px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:13px;line-height:1.6;color:{MUTED};text-align:center">Questions? Reply to this email and we'll get back to you within 24 hours.</div>
+"""
+    return (f"Order {num} has shipped", _shell(f"Order {num} is on the way.", "Shipped", inner))
+
+
+async def order_shipped(order: dict) -> bool:
+    subject, body = shipped_email(order)
+    return await send_email(order.get("customer_email", ""), subject, body, reply_to=_cfg()["owner"])
+
+
+# ---------- Drop campaigns ----------
+
+def _paragraphs(text: str) -> str:
+    out = ""
+    for para in (text or "").split("\n\n"):
+        if para.strip():
+            out += (f'<div style="font-family:{SANS};font-size:15px;line-height:1.7;color:{INK};margin:0 0 14px">'
+                    f'{_e(para.strip()).replace(chr(10), "<br>")}</div>')
+    return out
+
+
+def _product_grid(products: list) -> str:
+    site = _cfg()["site"]
+    if not products:
+        return ""
+    cells, rows = [], ""
+    for p in products[:4]:
+        img = _abs(site, (p.get("images") or [""])[0])
+        href = f"{site}/product/{p.get('slug', '')}"
+        cells.append(
+            f'<td class="col" width="50%" valign="top" style="padding:0 6px 18px">'
+            f'<a href="{_e(href)}" style="text-decoration:none;color:{INK}">'
+            f'<img src="{_e(img)}" width="246" alt="{_e(p.get("name"))}" style="display:block;width:100%;height:auto;background:#EDEDEB;border:0">'
+            f'<div style="height:10px;line-height:10px">&nbsp;</div>'
+            f'<div style="font-family:{SANS};font-size:14px;font-weight:700;color:{INK}">{_e(p.get("name"))}</div>'
+            f'{_label(_money(p.get("price")))}</a></td>')
+    for i in range(0, len(cells), 2):
+        pair = cells[i:i + 2] + ([] if len(cells[i:i + 2]) == 2 else ['<td class="col" width="50%"></td>'])
+        rows += f"<tr>{''.join(pair)}</tr>"
+    return (f'<div style="height:26px;line-height:26px">&nbsp;</div>'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 -6px">{rows}</table>')
+
+
+def campaign_html(c: dict, products: list, unsubscribe_url: str) -> str:
+    site = _cfg()["site"]
+    hero = _abs(site, c.get("image") or "")
+    hero_html = (f'<img src="{_e(hero)}" width="504" alt="" style="display:block;width:100%;height:auto;border:0;background:#EDEDEB">'
+                 f'<div style="height:30px;line-height:30px">&nbsp;</div>') if hero else ""
+    btn_url = c.get("button_url") or site
+    if btn_url.startswith("/"):
+        btn_url = site + btn_url
+    inner = f"""
+{hero_html}
+{_label(c.get("eyebrow") or "Inner circle")}
+<div style="height:14px;line-height:14px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:36px;font-weight:800;line-height:1.02;letter-spacing:-.01em;color:{INK};text-transform:uppercase">{_e(c.get("headline"))}</div>
+<div style="height:20px;line-height:20px">&nbsp;</div>
+{_paragraphs(c.get("body"))}
+{_product_grid(products)}
+<div style="height:16px;line-height:16px">&nbsp;</div>
+{_button(btn_url, c.get("button_text") or "Shop now")}
+"""
+    return _shell(c.get("preheader") or c.get("headline") or "", c.get("band") or "The Inner Circle", inner,
+                  unsubscribe_url=unsubscribe_url or f"{site}/unsubscribe")
+
+
+def unsubscribe_links(token: str) -> tuple:
+    cfg = _cfg()
+    return (f"{cfg['site']}/unsubscribe?t={token}",
+            f"{cfg['api']}/api/unsubscribe/one-click?t={token}")
+
+
+def _post_batch(batch: list, key: str) -> int:
+    req = urllib.request.Request(
+        RESEND_URL + "/batch",
+        data=json.dumps(batch).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "morro-api/1.0"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return len(batch) if 200 <= r.status < 300 else 0
+    except Exception as e:  # noqa: BLE001
+        logger.error("Batch email failed: %s", e)
+        return 0
+
+
+async def send_campaign(c: dict, products: list, recipients: list) -> dict:
+    """recipients: [{"email", "token"}]. Sends in batches of 100, about two batches a second."""
+    cfg = _cfg()
+    if not cfg["key"]:
+        return {"sent": 0, "failed": len(recipients), "error": "Email isn't connected (RESEND_API_KEY missing)."}
+    sent = failed = 0
+    for i in range(0, len(recipients), 100):
+        batch = []
+        for r in recipients[i:i + 100]:
+            page, one_click = unsubscribe_links(r["token"])
+            batch.append({
+                "from": cfg["sender"], "to": [r["email"]], "subject": c.get("subject") or c.get("headline"),
+                "html": campaign_html(c, products, page), "reply_to": cfg["owner"] or None,
+                "headers": {"List-Unsubscribe": f"<{one_click}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+            })
+            if not batch[-1]["reply_to"]:
+                batch[-1].pop("reply_to")
+        ok = await asyncio.to_thread(_post_batch, batch, cfg["key"])
+        sent += ok
+        failed += len(batch) - ok
+        await asyncio.sleep(0.6)
+    return {"sent": sent, "failed": failed}

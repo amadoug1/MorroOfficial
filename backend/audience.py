@@ -22,6 +22,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, EmailStr, Field
 
 import notify
+import sms
 
 # Wording shown next to each form. Bump the version whenever the text on the site changes,
 # so every record points at the exact words that person saw.
@@ -162,7 +163,7 @@ async def upsert_subscriber(db, *, email: str, phone: Optional[str] = None, sms_
         prev = existing or {}
         if prev.get("phone") != phone or prev.get("sms_status") not in ("subscribed", "pending"):
             # "pending" until the confirmation text is answered (double opt-in) once SMS sending is live.
-            set_fields.update({"phone": phone, "sms_status": "pending", "sms_consent_at": now})
+            set_fields.update({"phone": phone, "sms_status": "pending", "sms_consent_at": now, "sms_confirm_sent_at": None})
             events.append({**consent_base, "channel": "sms", "action": "opt_in", "text": SMS_CONSENT,
                            "phone": phone})
     if customer:
@@ -214,6 +215,16 @@ async def migrate_legacy(db):
         await db.newsletter.update_one({"_id": old["_id"]}, {"$set": {"migrated": True}})
 
 
+async def send_sms_confirm(db, doc: dict) -> bool:
+    """Double opt-in: texts "Reply Y to confirm". No-op until Twilio is connected."""
+    if not sms.enabled() or not doc.get("phone"):
+        return False
+    if await sms.send(doc["phone"], sms.CONFIRM_TEXT):
+        await db.subscribers.update_one({"_id": doc["_id"]}, {"$set": {"sms_confirm_sent_at": _now()}})
+        return True
+    return False
+
+
 def build_router(db, get_current_admin) -> APIRouter:
     r = APIRouter(prefix="/api")
 
@@ -233,6 +244,8 @@ def build_router(db, get_current_admin) -> APIRouter:
             ua=request.headers.get("user-agent", ""))
         if is_new:
             asyncio.create_task(notify.welcome(doc))
+        if phone and doc.get("sms_status") == "pending" and not doc.get("sms_confirm_sent_at"):
+            asyncio.create_task(send_sms_confirm(db, doc))
         return {"ok": True, "sms": doc.get("sms_status") if phone else None}
 
     @r.post("/subscribe")
