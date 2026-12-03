@@ -16,8 +16,11 @@ export function ScrollStar() {
   const { scrollYProgress } = useScroll();
   const rotateRaw = useTransform(scrollYProgress, [0, 1], [0, 720]);
   const rotate = useSpring(rotateRaw, { stiffness: 60, damping: 20 });
-  const [pct, setPct] = useState(0);
-  useMotionValueEvent(scrollYProgress, "change", (v) => setPct(Math.round(v * 100)));
+  // Smooth the progress so the number glides instead of jumping on every scroll tick.
+  const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 26, restDelta: 0.0005 });
+  const label = useTransform(smooth, (v) => `${String(Math.min(100, Math.max(0, Math.round(v * 100)))).padStart(2, "0")}%`);
+  const [visible, setVisible] = useState(false);
+  useMotionValueEvent(scrollYProgress, "change", (v) => setVisible(v > 0.1));
 
   const toTop = () => {
     if (window.__lenis) window.__lenis.scrollTo(0);
@@ -39,14 +42,15 @@ export function ScrollStar() {
         background: "none",
         border: "none",
       }}
-      animate={{ opacity: pct > 10 ? 1 : 0 }}
+      animate={{ opacity: visible ? 1 : 0 }}
       transition={{ duration: 0.4 }}
     >
       <motion.span style={{ rotate: reduced ? 0 : rotate, display: "inline-flex" }}>
         <span className="hidden md:inline-flex"><Star size={28} /></span>
         <span className="md:hidden inline-flex"><Star size={22} /></span>
       </motion.span>
-      <span className="t-mono-xs mt-[5px] hidden md:block" style={{ color: "#FFFFFF" }}>{pct}%</span>
+      <motion.span className="t-mono-xs mt-[5px] hidden md:block"
+        style={{ color: "#FFFFFF", fontVariantNumeric: "tabular-nums", minWidth: "4ch", textAlign: "center" }}>{label}</motion.span>
     </motion.button>
   );
 }
