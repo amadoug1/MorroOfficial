@@ -96,6 +96,12 @@ export function Scramble({ text, className = "", style = {} }) {
   const timer = useRef(null);
   const reduced = useReducedMotion();
 
+  // Show new text straight away when it changes (e.g. the bag count).
+  useEffect(() => {
+    clearInterval(timer.current);
+    setDisplay(text);
+  }, [text]);
+
   useEffect(() => {
     const el = ref.current;
     if (!el || reduced) return;
