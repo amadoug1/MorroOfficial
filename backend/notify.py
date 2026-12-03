@@ -30,7 +30,8 @@ def _post(payload: dict, key: str) -> bool:
     req = urllib.request.Request(
         RESEND_URL,
         data=json.dumps(payload).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        # Resend's firewall rejects the default Python-urllib user agent (403 / 1010)
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "morro-api/1.0"},
         method="POST",
     )
     try:
