@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useStore, ADMIN_TOKEN_KEY } from "../lib/store";
 import { usePageTitle } from "@/lib/usePageTitle";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function Account() {
   usePageTitle("Staff sign in");
@@ -40,7 +41,7 @@ export default function Account() {
         <form onSubmit={submit} className="flex flex-col gap-[15px]" data-testid="login-form">
           <input data-testid="login-email" type="email" autoComplete="username" required placeholder="EMAIL ADDRESS" className="t-mono-sm bg-transparent outline-none w-full" style={field}
             value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input data-testid="login-password" type="password" autoComplete="current-password" required placeholder="PASSWORD" className="t-mono-sm bg-transparent outline-none w-full" style={field}
+          <PasswordInput data-testid="login-password" autoComplete="current-password" required placeholder="PASSWORD" className="t-mono-sm bg-transparent outline-none w-full" style={field}
             value={password} onChange={(e) => setPassword(e.target.value)} />
           {error && <p className="t-mono-xs" data-testid="login-error">{error}</p>}
           <button data-testid="login-submit" type="submit" className="btn-primary" disabled={loading}>

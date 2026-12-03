@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useStore, ADMIN_TOKEN_KEY } from "@/lib/store";
 import { Title, Label, Notice, field, when, errText } from "./ui";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function Account({ auth }) {
   const navigate = useNavigate();
@@ -49,14 +50,14 @@ export default function Account({ auth }) {
         {/* Hidden username lets password managers save the new password against the right account. */}
         <input type="email" autoComplete="username" value={auth.email} readOnly hidden />
         <div><Label>CURRENT PASSWORD</Label>
-          <input type="password" autoComplete="current-password" className="t-mono-sm outline-none" style={field}
+          <PasswordInput autoComplete="current-password" className="t-mono-sm outline-none" style={field}
             value={pw.current} onChange={(e) => set("current", e.target.value)} data-testid="pw-current" /></div>
         <div><Label hint="at least 10 characters; a short phrase is easiest">NEW PASSWORD</Label>
-          <input type="password" autoComplete="new-password" className="t-mono-sm outline-none" style={field}
+          <PasswordInput autoComplete="new-password" className="t-mono-sm outline-none" style={field}
             value={pw.next} onChange={(e) => set("next", e.target.value)} data-testid="pw-new" />
           {tooShort && <p className="t-mono-xs mt-[6px]" style={{ color: "var(--muted)" }}>{10 - pw.next.length} MORE CHARACTERS</p>}</div>
         <div><Label>REPEAT NEW PASSWORD</Label>
-          <input type="password" autoComplete="new-password" className="t-mono-sm outline-none" style={field}
+          <PasswordInput autoComplete="new-password" className="t-mono-sm outline-none" style={field}
             value={pw.repeat} onChange={(e) => set("repeat", e.target.value)} data-testid="pw-repeat" />
           {mismatch && <p className="t-mono-xs mt-[6px]">DOESN'T MATCH</p>}</div>
         <div className="flex items-center gap-[16px]">
