@@ -10,6 +10,7 @@ import InnerCircle from "./InnerCircle";
 import Send from "./Send";
 import Content from "./Content";
 import DropMode from "./DropMode";
+import Account from "./Account";
 
 const SECTIONS = [
   ["overview", "OVERVIEW"],
@@ -20,6 +21,7 @@ const SECTIONS = [
   ["send", "SEND A DROP"],
   ["content", "SITE CONTENT"],
   ["dropmode", "DROP MODE"],
+  ["account", "ACCOUNT"],
 ];
 const KEYS = SECTIONS.map(([k]) => k);
 
@@ -115,6 +117,7 @@ export default function Studio() {
         {tab === "send" && <Send {...props} />}
         {tab === "content" && <Content {...props} />}
         {tab === "dropmode" && <DropMode {...props} />}
+        {tab === "account" && <Account {...props} auth={auth} />}
       </main>
     </div>
   );

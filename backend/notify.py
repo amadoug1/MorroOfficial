@@ -486,3 +486,69 @@ async def send_campaign(c: dict, products: list, recipients: list) -> dict:
         failed += len(batch) - ok
         await asyncio.sleep(0.6)
     return {"sent": sent, "failed": failed}
+
+
+# ---------- Studio sign-in alerts ----------
+
+def _device(ua: str) -> str:
+    ua = ua or ""
+    os_ = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"),
+                               ("Mac OS", "Mac"), ("Windows", "Windows"), ("Linux", "Linux")) if k in ua), "")
+    br = next((n for k, n in (("Edg/", "Edge"), ("CriOS", "Chrome"), ("Chrome", "Chrome"),
+                              ("Firefox", "Firefox"), ("Safari", "Safari")) if k in ua), "")
+    return " · ".join(x for x in (br, os_) if x) or "Unknown device"
+
+
+def _ny_time(iso: str) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        d = datetime.fromisoformat(iso).astimezone(ZoneInfo("America/New_York"))
+        return d.strftime("%a %b %-d, %-I:%M %p %Z")
+    except (ValueError, TypeError):
+        return iso or ""
+
+
+SECURITY_COPY = {
+    "signin": ("New sign-in to MORRO Studio", "Someone just signed in to your store's Studio.",
+               "If this was you, there's nothing to do. If not, sign in and change your password "
+               "right away; that also signs out every other device."),
+    "password": ("Your Studio password was changed", "The password for MORRO Studio was just changed.",
+                 "All other devices were signed out. If you didn't do this, reply to this email "
+                 "or contact your web developer immediately."),
+    "locked": ("Studio sign-in paused after wrong passwords", "Someone typed the wrong password 5 times.",
+               "Sign-in is paused for 15 minutes. If this wasn't you, nobody got in, but consider "
+               "changing your password to something longer."),
+}
+
+
+def security_email(kind: str, info: dict) -> tuple:
+    subject, headline, advice = SECURITY_COPY[kind]
+    rows = "".join(
+        f'<tr><td style="padding:8px 0;border-top:1px solid {RULE};font-family:{MONO};font-size:11px;'
+        f'letter-spacing:.12em;color:{MUTED};text-transform:uppercase;width:110px">{k}</td>'
+        f'<td style="padding:8px 0;border-top:1px solid {RULE};font-family:{SANS};font-size:14px;color:{INK}">{_e(v)}</td></tr>'
+        for k, v in (("When", _ny_time(info.get("at", ""))), ("Device", _device(info.get("ua", ""))),
+                     ("Network", info.get("ip") or "unknown")))
+    site = _cfg()["site"]
+    inner = f"""
+{_label("Security", INK)}
+<div style="height:12px;line-height:12px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:28px;font-weight:800;line-height:1.08;color:{INK};text-transform:uppercase">{_e(headline)}</div>
+<div style="height:22px;line-height:22px">&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>
+<div style="height:22px;line-height:22px">&nbsp;</div>
+<div style="font-family:{SANS};font-size:14px;line-height:1.7;color:{INK}">{_e(advice)}</div>
+<div style="height:26px;line-height:26px">&nbsp;</div>
+{_button(site + "/admin?tab=account", "Open Studio account")}
+"""
+    return subject, _shell(headline, "MORRO Studio", inner)
+
+
+async def security_alert(email: str, kind: str, info: dict) -> bool:
+    try:
+        subject, body = security_email(kind, info)
+        return await send_email(email, subject, body)
+    except Exception:  # an alert must never break sign-in
+        logger.exception("Security alert failed")
+        return False

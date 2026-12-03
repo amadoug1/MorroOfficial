@@ -38,9 +38,9 @@ export default function Account() {
           Store staff sign in to the admin studio below.
         </p>
         <form onSubmit={submit} className="flex flex-col gap-[15px]" data-testid="login-form">
-          <input data-testid="login-email" type="email" required placeholder="EMAIL ADDRESS" className="t-mono-sm bg-transparent outline-none w-full" style={field}
+          <input data-testid="login-email" type="email" autoComplete="username" required placeholder="EMAIL ADDRESS" className="t-mono-sm bg-transparent outline-none w-full" style={field}
             value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input data-testid="login-password" type="password" required placeholder="PASSWORD" className="t-mono-sm bg-transparent outline-none w-full" style={field}
+          <input data-testid="login-password" type="password" autoComplete="current-password" required placeholder="PASSWORD" className="t-mono-sm bg-transparent outline-none w-full" style={field}
             value={password} onChange={(e) => setPassword(e.target.value)} />
           {error && <p className="t-mono-xs" data-testid="login-error">{error}</p>}
           <button data-testid="login-submit" type="submit" className="btn-primary" disabled={loading}>

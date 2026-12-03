@@ -6,6 +6,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 import asyncio
 import hashlib
+import hmac
 import os
 import logging
 import bcrypt
@@ -16,7 +17,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict, BeforeValidator, EmailStr
 from typing_extensions import Annotated
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query, BackgroundTasks
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -190,8 +191,9 @@ def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
 
-def create_access_token(user_id: str, email: str, role: str) -> str:
-    payload = {"sub": user_id, "email": email, "role": role,
+def create_access_token(user_id: str, email: str, role: str, version: int = 0) -> str:
+    # "tv" ties the token to the account's token_version: bumping it signs out every device.
+    payload = {"sub": user_id, "email": email, "role": role, "tv": version,
                "exp": datetime.now(timezone.utc) + timedelta(hours=12), "type": "access"}
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
@@ -216,8 +218,11 @@ async def admin_from_request(request: Request) -> Optional[dict]:
         return None
     if payload.get("type") != "access":
         return None
-    user = await db.users.find_one({"email": payload.get("email")}, {"_id": 0, "password_hash": 0})
+    user = await db.users.find_one({"email": payload.get("email")},
+                                   {"_id": 0, "password_hash": 0, "seed_marker": 0})
     if not user or user.get("role") != "admin":
+        return None
+    if payload.get("tv", 0) != user.get("token_version", 0):
         return None
     return user
 
@@ -272,28 +277,110 @@ async def require_site_open(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Drop Mode is live")
 
 
+def _seed_marker(plain: str, hashed: str) -> str:
+    # Remembers which ADMIN_PASSWORD(_HASH) was last applied, without storing the password.
+    if hashed:
+        return "h:" + hashlib.sha256(hashed.encode()).hexdigest()[:24]
+    if plain:
+        return "p:" + hmac.new(JWT_SECRET.encode(), plain.encode(), hashlib.sha256).hexdigest()[:24]
+    return ""
+
+
 async def seed_admin():
-    admin_email = os.environ.get("ADMIN_EMAIL")
-    existing = await db.users.find_one({"email": admin_email})
-    if existing is None:
+    """Make ADMIN_EMAIL the one admin. A new ADMIN_PASSWORD_HASH (or ADMIN_PASSWORD) on the
+    server is applied once; a password changed later in Studio is kept until the env changes."""
+    email = (os.environ.get("ADMIN_EMAIL") or "").lower().strip()
+    if not email:
+        logger.warning("ADMIN_EMAIL is not set; no admin account")
+        return
+    hashed = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
+    plain = os.environ.get("ADMIN_PASSWORD", "")
+    marker = _seed_marker(plain, hashed)
+    now = datetime.now(timezone.utc).isoformat()
+
+    retired = await db.users.update_many({"role": "admin", "email": {"$ne": email}},
+                                         {"$set": {"role": "retired", "retired_at": now},
+                                          "$inc": {"token_version": 1}})
+    if retired.modified_count:
+        logger.info("Retired %d old admin account(s)", retired.modified_count)
+
+    user = await db.users.find_one({"email": email})
+    if user is None:
+        if not marker:
+            logger.warning("No ADMIN_PASSWORD_HASH set; admin %s not created", email)
+            return
         await db.users.insert_one({
-            "email": admin_email,
-            "password_hash": hash_password(os.environ.get("ADMIN_PASSWORD")),
-            "name": "MORRO Admin", "role": "admin",
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "email": email, "password_hash": hashed or hash_password(plain),
+            "name": "MORRO Admin", "role": "admin", "token_version": 0,
+            "seed_marker": marker, "created_at": now,
         })
-        logger.info("Admin seeded: %s", admin_email)
+        logger.info("Admin created: %s", email)
+        return
+    update = {"$set": {"role": "admin"}}
+    if marker and user.get("seed_marker") != marker:
+        update["$set"].update(password_hash=hashed or hash_password(plain), seed_marker=marker,
+                              password_changed_at=now)
+        update["$inc"] = {"token_version": 1}
+        logger.info("Admin password updated from server settings")
+    await db.users.update_one({"_id": user["_id"]}, update)
+
+
+# ---- Sign-in protection: 5 wrong passwords in 15 minutes locks that email (and network) ----
+LOCK_LIMIT = 5
+LOCK_WINDOW = timedelta(minutes=15)
+_DUMMY_HASH = bcrypt.hashpw(b"timing-equaliser", bcrypt.gensalt()).decode()
+LOCKED_MSG = "Too many attempts. Sign-in is paused for 15 minutes."
+
+
+def _lock_keys(email: str, request: Request) -> list:
+    return ["email:" + email, "ip:" + audience._client_ip(request)]
+
+
+async def _is_locked(keys: list) -> bool:
+    since = datetime.now(timezone.utc) - LOCK_WINDOW
+    for k in keys:
+        if await db.login_fails.count_documents({"key": k, "at": {"$gte": since}}) >= LOCK_LIMIT:
+            return True
+    return False
+
+
+async def _record_fail(keys: list) -> bool:
+    """Log a failed attempt; True when this attempt just triggered the lock."""
+    now = datetime.now(timezone.utc)
+    await db.login_fails.insert_many([{"key": k, "at": now} for k in keys])
+    n = await db.login_fails.count_documents({"key": keys[0], "at": {"$gte": now - LOCK_WINDOW}})
+    return n == LOCK_LIMIT
+
+
+def _set_session(response: Response, token: str):
+    response.set_cookie(key="access_token", value=token, httponly=True, secure=True,
+                        samesite="none", max_age=43200, path="/")
+
+
+def _when_where(request: Request) -> dict:
+    return {"ip": audience._client_ip(request), "ua": request.headers.get("user-agent", "")[:200],
+            "at": datetime.now(timezone.utc).isoformat()}
 
 
 @api_router.post("/auth/login")
-async def login(req: LoginRequest, response: Response):
+async def login(req: LoginRequest, request: Request, response: Response, background: BackgroundTasks):
     email = req.email.lower().strip()
-    user = await db.users.find_one({"email": email})
-    if not user or not verify_password(req.password, user["password_hash"]):
+    keys = _lock_keys(email, request)
+    if await _is_locked(keys):
+        raise HTTPException(status_code=429, detail=LOCKED_MSG)
+    user = await db.users.find_one({"email": email, "role": "admin"})
+    # Always run bcrypt, so a wrong email takes as long as a wrong password.
+    ok = verify_password(req.password[:200], user["password_hash"] if user else _DUMMY_HASH)
+    if not user or not ok:
+        if await _record_fail(keys) and user:
+            background.add_task(notify.security_alert, email, "locked", _when_where(request))
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    token = create_access_token(str(user["_id"]), email, user.get("role", "admin"))
-    response.set_cookie(key="access_token", value=token, httponly=True, secure=True,
-                        samesite="none", max_age=43200, path="/")
+    await db.login_fails.delete_many({"key": keys[0]})
+    version = user.get("token_version", 0)
+    token = create_access_token(str(user["_id"]), email, user.get("role", "admin"), version)
+    _set_session(response, token)
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_login": _when_where(request)}})
+    background.add_task(notify.security_alert, email, "signin", _when_where(request))
     return {"email": email, "name": user.get("name", ""), "role": user.get("role", "admin"), "token": token}
 
 
@@ -301,6 +388,46 @@ async def login(req: LoginRequest, response: Response):
 async def logout(response: Response):
     response.delete_cookie("access_token", path="/", secure=True, samesite="none")
     return {"ok": True}
+
+
+@api_router.post("/auth/logout-all")
+async def logout_all(response: Response, user: dict = Depends(get_current_admin)):
+    await db.users.update_one({"email": user["email"]}, {"$inc": {"token_version": 1}})
+    response.delete_cookie("access_token", path="/", secure=True, samesite="none")
+    return {"ok": True}
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@api_router.post("/auth/password")
+async def change_password(req: PasswordChange, request: Request, response: Response,
+                          background: BackgroundTasks, user: dict = Depends(get_current_admin)):
+    email = user["email"]
+    keys = _lock_keys(email, request)
+    if await _is_locked(keys):
+        raise HTTPException(status_code=429, detail=LOCKED_MSG)
+    doc = await db.users.find_one({"email": email})
+    if not verify_password(req.current_password[:200], doc["password_hash"]):
+        await _record_fail(keys)
+        raise HTTPException(status_code=400, detail="Current password is wrong")
+    new = req.new_password
+    if len(new) < 10 or len(new) > 200:
+        raise HTTPException(status_code=400, detail="Use at least 10 characters")
+    if new == req.current_password:
+        raise HTTPException(status_code=400, detail="Pick a password you haven't used here")
+    if new.lower() in {email, email.split("@")[0]} or new.lower() in {"password123", "morroofficial", "morro12345"}:
+        raise HTTPException(status_code=400, detail="That password is too easy to guess")
+    version = doc.get("token_version", 0) + 1
+    await db.users.update_one({"_id": doc["_id"]}, {"$set": {
+        "password_hash": hash_password(new), "token_version": version,
+        "password_changed_at": datetime.now(timezone.utc).isoformat()}})
+    token = create_access_token(str(doc["_id"]), email, doc.get("role", "admin"), version)
+    _set_session(response, token)
+    background.add_task(notify.security_alert, email, "password", _when_where(request))
+    return {"ok": True, "token": token}
 
 
 @api_router.get("/auth/me")
@@ -748,6 +875,8 @@ async def startup():
     app.state.scheduler = asyncio.create_task(studio_router.scheduler())
     try:
         await db.users.create_index("email", unique=True)
+        await db.login_fails.create_index("key")
+        await db.login_fails.create_index("at", expireAfterSeconds=86400)
         await db.products.create_index("slug", unique=True)
         await audience.ensure_indexes(db)
         await audience.migrate_legacy(db)
