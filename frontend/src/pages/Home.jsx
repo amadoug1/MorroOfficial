@@ -120,8 +120,7 @@ export default function Home() {
   const reducedMotion = useReducedMotion();
   const reduced = reducedMotion;
   const { scrollYProgress: brandProg } = useScroll({ target: brandRef, offset: ["start end", "end start"] });
-  const sleeveY = useTransform(brandProg, [0, 1], [0, -60]);
-  const sleeveScale = useTransform(brandProg, [0, 1], [1, 1.08]);
+  const sleeveY = useTransform(brandProg, [0, 1], [30, -30]);
 
   useEffect(() => {
     api.get("/products", { params: { collection: "drop-1" } })
@@ -191,10 +190,10 @@ export default function Home() {
         </div>
         <div className="hidden md:block overflow-hidden relative z-[1]" style={{ minHeight: 660 }}>
           <motion.img
-            src="/brand/hoodie-05-sleeve.jpg" srcSet={srcSet("/brand/hoodie-05-sleeve.jpg")} sizes="(min-width: 768px) 50vw, 100vw" srcSet={srcSet("/brand/hoodie-05-sleeve.jpg")} sizes="(min-width: 768px) 50vw, 100vw"
+            src="/brand/hoodie-05-sleeve.jpg" srcSet={srcSet("/brand/hoodie-05-sleeve.jpg")} sizes="(min-width: 768px) 50vw, 100vw"
             alt="Sleeve monogram"
             className="w-full h-full object-cover"
-            style={{ y: reduced ? 0 : sleeveY, scale: reduced ? 1 : sleeveScale }}
+            style={{ y: reduced ? 0 : sleeveY, scale: 1.1, willChange: "transform" }}
             loading="lazy"
           />
         </div>

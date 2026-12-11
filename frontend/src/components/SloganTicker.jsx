@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { motion, useScroll, useVelocity, useSpring, useTransform, useMotionValue, useAnimationFrame, useMotionValueEvent } from "framer-motion";
+import { useRef } from "react";
+import { motion, useScroll, useVelocity, useSpring, useTransform, useMotionValue, useAnimationFrame } from "framer-motion";
 import { Star, useReducedMotion } from "./Star";
 
 const ITEMS = [
@@ -39,9 +39,6 @@ export function SloganTicker() {
   const { scrollY } = useScroll();
   const velocity = useVelocity(scrollY);
   const smoothVel = useSpring(velocity, { stiffness: 60, damping: 20 });
-  const [vel, setVel] = useState(0);
-  useMotionValueEvent(smoothVel, "change", (v) => setVel(v));
-  const skew = useTransform(smoothVel, [-2000, 0, 2000], [6, 0, -6]);
 
   useAnimationFrame((_, delta) => {
     if (paused.current || reduced) return;
@@ -68,7 +65,7 @@ export function SloganTicker() {
       <motion.div
         aria-hidden
         className="flex items-center w-max"
-        style={{ x: xPct, skewX: reduced ? 0 : skew }}
+        style={{ x: xPct, willChange: "transform" }}
       >
         <div className="flex items-center">
           <TickerContent />

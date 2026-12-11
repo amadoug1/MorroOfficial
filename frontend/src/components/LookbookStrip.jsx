@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useScroll, useTransform, useSpring, useVelocity, useMotionValueEvent } from "framer-motion";
+import { motion, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
 import { BecomingHeadline, DrawRule, useReducedMotion } from "./Star";
 import { srcSet } from "@/lib/img";
 
@@ -24,10 +24,7 @@ export function LookbookStrip() {
   const wrapRef = useRef(null);
   const rowRef = useRef(null);
   const { scrollYProgress } = useScroll({ target: wrapRef, offset: ["start start", "end end"] });
-  const xRaw = useTransform(scrollYProgress, [0, 1], ["0%", "-78%"]);
-  const x = useSpring(xRaw, { stiffness: 90, damping: 25 });
-  const vel = useVelocity(scrollYProgress);
-  const skew = useTransform(vel, [-2, 0, 2], [-3, 0, 3]);
+  const x = useTransform(scrollYProgress, [0, 1], ["0%", "-78%"]);
   const progressW = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
   const [current, setCurrent] = useState(1);
   useMotionValueEvent(scrollYProgress, "change", (v) => setCurrent(Math.min(10, Math.max(1, Math.round(v * 9) + 1))));
@@ -54,7 +51,7 @@ export function LookbookStrip() {
                 <motion.div style={{ position: "absolute", left: 0, top: 0, height: 1, background: "var(--ink)", width: progressW }} />
               </div>
             </div>
-            <motion.div ref={rowRef} className="flex px-[40px]" style={{ x, gap: 15 }} data-cursor="DRAG ← →">
+            <motion.div ref={rowRef} className="flex px-[40px]" style={{ x, gap: 15, willChange: "transform" }} data-cursor="DRAG ← →">
               {LOOKS.map((src, i) => {
                 const active = current === i + 1;
                 return (
@@ -64,7 +61,7 @@ export function LookbookStrip() {
                       animate={{ scale: active ? 1 : 0.94, opacity: active ? 1 : 0.7 }}
                       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                     >
-                      <motion.img src={src} srcSet={srcSet(src)} sizes="(min-width: 768px) 32vw, 280px" alt={`Look ${i + 1}`} className="w-full h-full object-cover" style={{ skewX: skew }} loading="lazy" />
+                      <motion.img src={src} srcSet={srcSet(src)} sizes="(min-width: 768px) 32vw, 280px" alt={`Look ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
                     </motion.div>
                     <p className="t-mono-xs mt-[10px]" style={{ color: "var(--muted)" }}>LOOK {String(i + 1).padStart(2, "0")}</p>
                   </Link>
