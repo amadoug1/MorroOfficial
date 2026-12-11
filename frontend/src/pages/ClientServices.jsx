@@ -9,7 +9,7 @@ import { CONTACT_EMAIL } from "../lib/policies";
 const FAQS = [
   ["DO YOU ACCEPT RETURNS?", "No. MORRO OFFICIAL does not accept returns."],
   ["DO YOU OFFER REFUNDS?", "No returns or refunds. All sales are final, so please check your size before you order."],
-  ["HOW DOES THE HOODIE FIT?", "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel."],
+  ["HOW DOES THE HOODIE FIT?", "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel. For reference, our models Dawda (6'2\") and Shahaad (5'8\") both wear size L."],
   ["WHAT ARE THE SHIPPING OPTIONS?", "Standard $8.99 (5–7 business days), Priority $12.99 (3–5) or Express $19.99 (1–3), chosen at checkout. Tracking is emailed when your order ships."],
   ["NEED HELP WITH AN ORDER?", `Email ${CONTACT_EMAIL} or use the contact form with your order number, and we'll get back to you.`],
   ["HAVE ANOTHER QUESTION?", `Send us a message with the contact form or email ${CONTACT_EMAIL}.`],

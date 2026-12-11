@@ -7,7 +7,7 @@ import { api, useStore } from "../lib/store";
 import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, useReducedMotion } from "../components/Star";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { FIT_NOTES, SHIPPING_SUMMARY } from "@/lib/policies";
+import { FIT_NOTES, SHIPPING_SUMMARY, MODELS } from "@/lib/policies";
 import { EmailCapture } from "../components/EmailCapture";
 
 function Accordion({ title, children, id, defaultOpen = false }) {
@@ -384,6 +384,10 @@ export default function ProductPage() {
                 })}
               </div>
 
+              <p className="t-mono-xs mb-[15px]" data-testid="model-sizes" style={{ color: "var(--muted)", lineHeight: 1.7 }}>
+                FIT GUIDE: {MODELS.map((m) => `${m.name.toUpperCase()} IS ${m.height} AND WEARS ${m.size}`).join(" · ")}
+              </p>
+
               {size && (
                 <p className="t-mono-xs mb-[15px]" data-testid="size-status" style={{ color: "var(--muted)" }}>
                   SIZE {size} — {sizeStock !== null && sizeStock !== undefined
@@ -442,6 +446,9 @@ export default function ProductPage() {
                 </Accordion>
                 <Accordion title="SIZE & FIT" id="size-fit">
                   <p>{product.fit_notes || FIT_NOTES}</p>
+                  <ul className="mt-[12px]" style={{ listStyle: "none", padding: 0 }}>
+                    {MODELS.map((m) => <li key={m.name} className="py-[3px]">— {m.name} is {m.height} and wears size {m.size}</li>)}
+                  </ul>
                 </Accordion>
                 <Accordion title="SHIPPING & NO RETURNS" id="shipping">
                   <p>{SHIPPING_SUMMARY}</p>

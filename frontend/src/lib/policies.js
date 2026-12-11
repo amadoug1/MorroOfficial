@@ -9,6 +9,12 @@ export const NO_RETURNS =
 export const SHIPPING_SUMMARY =
   "Standard $8.99, Priority $12.99 or Express $19.99, chosen at checkout. Orders ship from the US and tracking is emailed the moment your order leaves. All sales are final: no returns or refunds.";
 
+// Model sizes, shown next to the size picker as a fit guide.
+export const MODELS = [
+  { name: "Dawda", height: "6'2\"", size: "L" },
+  { name: "Shahaad", height: "5'8\"", size: "L" },
+];
+
 export const FIT_NOTES =
   "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel. Not sure about your size? Email us before you order.";
 
