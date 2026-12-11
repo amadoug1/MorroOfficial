@@ -18,7 +18,7 @@ const START_KEY = "morro_ic_start";
 
 function shouldOffer(isAdmin) {
   const s = listState();
-  if (s.email) return false;
+  if (s.email || s.bought) return false;
   if (s.dismissed && Date.now() - s.dismissed < SNOOZE_DAYS * 864e5) return false;
   try {
     if (sessionStorage.getItem(SHOWN_KEY)) return false;
@@ -226,6 +226,11 @@ function Sheet({ cfg, onClose }) {
               />
               <button type="submit" disabled={busy} className="btn-primary w-full mt-[10px]" style={{ height: 54 }} data-testid="ic-submit-email">
                 {busy ? "ONE SECOND…" : `${cfg.button || "GET EARLY ACCESS"} →`}
+              </button>
+              <button type="button" className="t-mono-xs mt-[12px] self-center" data-testid="ic-already"
+                style={{ color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}
+                onClick={() => { setListState({ email: true }); onClose(true); }}>
+                ALREADY ON THE LIST? DON'T SHOW THIS AGAIN
               </button>
               <p id="ic-error" role="alert" className="t-mono-xs mt-[10px] min-h-[16px]">{error}</p>
               <p className="mt-auto pt-[18px]" style={{ fontSize: 11, lineHeight: 1.6, color: "var(--muted)" }}>

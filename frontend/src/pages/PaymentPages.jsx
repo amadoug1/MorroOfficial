@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { api, useStore } from "../lib/store";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { setListState } from "@/lib/consent";
 import { StarPatch, BecomingHeadline, useReducedMotion } from "../components/Star";
 
 /* Order-confirmed wax-seal stamp */
@@ -60,6 +61,7 @@ export function PaymentSuccess() {
           setStatus("paid");
           setOrderNumber(data.order_number || "");
           setEmail(data.customer_email || "");
+          setListState({ bought: true }); // customers aren't asked to join again
           clearCart();
           return;
         }

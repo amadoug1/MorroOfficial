@@ -34,18 +34,25 @@ function utm() {
   }
 }
 
+// Saved in localStorage and a 1-year cookie, so the popup still remembers someone
+// if one of the two gets cleared.
+function readCookie() {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${STATE_KEY}=([^;]*)`));
+  try { return m ? JSON.parse(decodeURIComponent(m[1])) : {}; } catch { return {}; }
+}
+
 export function listState() {
-  try {
-    return JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
-  } catch {
-    return {};
-  }
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(STATE_KEY) || "{}"); } catch { /* storage unavailable */ }
+  return { ...readCookie(), ...local };
 }
 
 export function setListState(patch) {
+  const next = JSON.stringify({ ...listState(), ...patch, at: Date.now() });
+  try { localStorage.setItem(STATE_KEY, next); } catch { /* storage unavailable */ }
   try {
-    localStorage.setItem(STATE_KEY, JSON.stringify({ ...listState(), ...patch, at: Date.now() }));
-  } catch { /* storage unavailable */ }
+    document.cookie = `${STATE_KEY}=${encodeURIComponent(next)}; max-age=31536000; path=/; SameSite=Lax; Secure`;
+  } catch { /* cookies blocked */ }
 }
 
 export function validEmail(v) {
