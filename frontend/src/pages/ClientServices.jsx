@@ -4,11 +4,15 @@ import { Plus, Minus } from "lucide-react";
 import { api } from "../lib/store";
 import { usePageTitle } from "@/lib/usePageTitle";
 
+import { CONTACT_EMAIL } from "../lib/policies";
+
 const FAQS = [
-  ["WHEN WILL MY ORDER SHIP?", "[Shipping times, costs and the return window.]"],
-  ["DO YOU SHIP INTERNATIONALLY?", "[International shipping details]"],
-  ["WHAT IS YOUR RETURN POLICY?", "[Return window and conditions]"],
-  ["HOW DOES MORRO SIZING RUN?", "[Fit notes and model size]"],
+  ["DO YOU ACCEPT RETURNS?", "No. MORRO OFFICIAL does not accept returns."],
+  ["DO YOU OFFER REFUNDS?", "No returns or refunds. All sales are final, so please check your size before you order."],
+  ["HOW DOES THE HOODIE FIT?", "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel."],
+  ["WHAT ARE THE SHIPPING OPTIONS?", "Standard (5–7 business days), Priority (3–5) or Express (1–3), $8.99 each, chosen at checkout. Tracking is emailed when your order ships."],
+  ["NEED HELP WITH AN ORDER?", "Message us here with your order number and we'll get back to you."],
+  ["HAVE ANOTHER QUESTION?", "Reach out with the message box on this page for assistance."],
 ];
 
 export default function ClientServices() {
@@ -17,6 +21,8 @@ export default function ClientServices() {
   const [form, setForm] = useState({ name: "", email: "", subject: "General", message: "" });
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(CONTACT_EMAIL).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); });
 
   const submit = async (e) => {
     e.preventDefault();
@@ -38,7 +44,13 @@ export default function ClientServices() {
       </div>
       <div className="grid md:grid-cols-2 gap-[50px]">
         <div>
-          <p className="t-mono-sm mb-[25px]" style={{ color: "var(--muted)" }}>CONTACT US</p>
+          <p className="t-mono-sm mb-[12px]" style={{ color: "var(--muted)" }}>CONTACT US</p>
+          <div className="flex items-center gap-[14px] mb-[25px]" data-testid="contact-email-line">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="t-mono-sm" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{CONTACT_EMAIL}</a>
+            <button type="button" onClick={copy} className="t-mono-xs px-[10px] py-[6px]" style={{ border: "1px solid var(--ink)" }} data-testid="copy-email">
+              {copied ? "COPIED" : "COPY EMAIL"}
+            </button>
+          </div>
           {sent ? (
             <p className="t-mono-sm" data-testid="contact-success">THANK YOU — WE WILL REPLY WITHIN 24 HOURS.</p>
           ) : (
@@ -57,7 +69,10 @@ export default function ClientServices() {
           )}
         </div>
         <div>
-          <p className="t-mono-sm mb-[25px]" style={{ color: "var(--muted)" }}>FREQUENTLY ASKED</p>
+          <p className="t-mono-sm mb-[25px]" style={{ color: "var(--muted)" }}>GOOD TO KNOW</p>
+          <p className="t-mono-sm mb-[18px] py-[12px] px-[14px]" style={{ background: "var(--ink)", color: "white" }} data-testid="no-returns-note">
+            ALL SALES ARE FINAL. NO RETURNS OR REFUNDS.
+          </p>
           <div>
             {FAQS.map(([q, a], i) => (
               <div key={i} style={{ borderTop: "1px solid var(--hairline)" }} data-testid={`faq-${i}`}>

@@ -4,7 +4,7 @@ import { Star, useReducedMotion } from "./Star";
 
 const ITEMS = [
   { text: "THE ART OF BECOMING", display: true },
-  { text: "DROP 01 OUT NOW", display: false },
+  { text: "MORRO OFFICIAL", display: false },
   { text: "THE ART OF BECOMING", display: true },
   { text: "YOUR PAST DOESN'T DEFINE YOUR FUTURE", display: false },
 ];

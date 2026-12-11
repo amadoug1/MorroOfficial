@@ -26,11 +26,11 @@ import sms
 
 # Wording shown next to each form. Bump the version whenever the text on the site changes,
 # so every record points at the exact words that person saw.
-CONSENT_VERSION = "2026-12-02"
-EMAIL_CONSENT = ("By joining, you agree to receive emails from MORRO about drops, restocks and news. "
+CONSENT_VERSION = "2026-12-11"
+EMAIL_CONSENT = ("By joining, you agree to receive emails from MORRO OFFICIAL about restocks and news. "
                  "Unsubscribe any time. See our Privacy Policy.")
 SMS_CONSENT = ("By submitting your number, you agree to receive recurring automated marketing text messages "
-               "(such as drop alerts and restocks) from MORRO at the number provided. Consent is not a "
+               "(such as restock alerts and news) from MORRO OFFICIAL at the number provided. Consent is not a "
                "condition of purchase. Message frequency varies. Message and data rates may apply. "
                "Reply HELP for help or STOP to cancel. See our SMS Terms and Privacy Policy.")
 CHECKOUT_CONSENT = "Opted in to promotional emails at Stripe checkout."

@@ -251,7 +251,7 @@ export default function ProductPage() {
     <div data-testid="product-page">
       <div className="px-[20px] md:px-[40px] pt-[20px] pb-[60px]">
         <p className="t-mono-xs mb-[25px]" style={{ color: "var(--muted)" }} data-testid="breadcrumb">
-          SHOP / DROP 01 / {product.name.toUpperCase()}
+          SHOP / {product.name.toUpperCase()}
         </p>
         <div className="grid md:grid-cols-[1fr_460px]" style={{ gap: 40 }}>
           {/* Gallery */}
@@ -308,7 +308,7 @@ export default function ProductPage() {
           {/* Info column */}
           <div>
             <div className="md:sticky" style={{ top: 20 }}>
-              <p className="t-mono-sm mb-[15px]" style={{ color: "var(--muted)" }} data-testid="product-drop-label">[ DROP 01 ] — 001</p>
+              <p className="t-mono-sm mb-[15px]" style={{ color: "var(--muted)" }} data-testid="product-drop-label">[ MORRO OFFICIAL ]</p>
               <h1 className="mb-[15px]" data-testid="product-name">
                 <BecomingHeadline style={{ fontSize: 38, lineHeight: 1 }}>
                   {product.name.toUpperCase()}
@@ -411,6 +411,9 @@ export default function ProductPage() {
                   {product.sold_out ? "SOLD OUT" : sizeStock === 0 ? `SIZE ${size} SOLD OUT` : size ? `ADD TO BAG — ${size}` : "SELECT A SIZE"}
                 </button>
               </span>
+              <p className="t-mono-xs mt-[10px]" style={{ color: "var(--muted)" }} data-testid="no-returns">
+                ALL SALES FINAL · NO RETURNS OR REFUNDS · <Link to="/returns" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>DETAILS</Link>
+              </p>
 
               {(product.sold_out || sizeStock === 0) && (
                 <div className="mt-[20px] p-[20px]" style={{ background: "var(--studio)" }} data-testid="restock-alert">
@@ -440,12 +443,12 @@ export default function ProductPage() {
                 <Accordion title="SIZE & FIT" id="size-fit">
                   <p>{product.fit_notes || FIT_NOTES}</p>
                 </Accordion>
-                <Accordion title="SHIPPING & RETURNS" id="shipping">
+                <Accordion title="SHIPPING & NO RETURNS" id="shipping">
                   <p>{SHIPPING_SUMMARY}</p>
                   <p className="mt-[12px]">
                     <Link to="/shipping" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Shipping</Link>
                     {" · "}
-                    <Link to="/returns" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Returns</Link>
+                    <Link to="/returns" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Returns policy</Link>
                   </p>
                 </Accordion>
               </div>

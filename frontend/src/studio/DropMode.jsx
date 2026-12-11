@@ -51,9 +51,9 @@ export default function DropMode({ settings, onSettings }) {
 
   const save = async () => {
     setSaveMsg("");
-    const { drop_label, drop_at, drop_display_date, drop_password, shipping_fee, teasers } = form;
+    const { drop_label, drop_at, drop_display_date, drop_password, shipping_options, teasers } = form;
     try {
-      const { data } = await api.put("/settings", { drop_label, drop_at, drop_display_date, drop_password, shipping_fee, teasers });
+      const { data } = await api.put("/settings", { drop_label, drop_at, drop_display_date, drop_password, shipping_options, teasers });
       onSettings(data);
       setSaveMsg("SAVED");
     } catch (e) { setSaveMsg(errText(e, "SAVE FAILED — CHECK YOU'RE STILL SIGNED IN.")); }
@@ -91,9 +91,30 @@ export default function DropMode({ settings, onSettings }) {
         <p className="t-mono-xs" style={{ color: "var(--muted)", lineHeight: 1.7 }}>AT THAT MOMENT THE COUNTDOWN ENDS AND THE STORE OPENS BY ITSELF. NOTHING TO CLICK ON THE DAY.</p>
         <div><Label hint="lets VIPs shop before the drop time">EARLY-ACCESS PASSWORD</Label>
           <input data-testid="dm-password" className="t-mono-sm outline-none" style={field} value={form.drop_password || ""} onChange={(e) => set("drop_password", e.target.value)} placeholder="NONE" /></div>
-        <div><Label hint="empty = free shipping">FLAT SHIPPING FEE (USD)</Label>
-          <input data-testid="dm-shipping-fee" type="number" step="0.01" min="0" className="t-mono-sm outline-none" style={{ ...field, maxWidth: 200 }}
-            value={form.shipping_fee ?? ""} onChange={(e) => set("shipping_fee", e.target.value === "" ? null : parseFloat(e.target.value))} /></div>
+        <div>
+          <Label hint="what customers choose from at checkout">SHIPPING OPTIONS</Label>
+          <div className="grid grid-cols-[1fr_90px_60px_60px_28px] gap-[8px] t-mono-xs mb-[6px]" style={{ color: "var(--muted)" }}>
+            <span>NAME</span><span>PRICE $</span><span>MIN DAYS</span><span>MAX DAYS</span><span />
+          </div>
+          {(form.shipping_options || []).map((o, i) => {
+            const upd = (k, v) => set("shipping_options", form.shipping_options.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+            const num = (v, f) => (v === "" ? null : f(v));
+            return (
+              <div key={i} className="grid grid-cols-[1fr_90px_60px_60px_28px] gap-[8px] mb-[8px]">
+                <input className="t-mono-sm outline-none" style={field} value={o.name || ""} onChange={(e) => upd("name", e.target.value)} aria-label="Shipping name" />
+                <input type="number" step="0.01" min="0" className="t-mono-sm outline-none" style={field} value={o.amount ?? ""} onChange={(e) => upd("amount", num(e.target.value, parseFloat))} aria-label="Price" />
+                <input type="number" min="1" className="t-mono-sm outline-none" style={field} value={o.min_days ?? ""} onChange={(e) => upd("min_days", num(e.target.value, (v) => parseInt(v, 10)))} aria-label="Minimum business days" />
+                <input type="number" min="1" className="t-mono-sm outline-none" style={field} value={o.max_days ?? ""} onChange={(e) => upd("max_days", num(e.target.value, (v) => parseInt(v, 10)))} aria-label="Maximum business days" />
+                <button type="button" className="t-mono-sm" aria-label="Remove option" onClick={() => set("shipping_options", form.shipping_options.filter((_, j) => j !== i))}>×</button>
+              </div>
+            );
+          })}
+          {(form.shipping_options || []).length < 5 && (
+            <button type="button" className="t-mono-xs mt-[4px]" style={{ textDecoration: "underline" }}
+              onClick={() => set("shipping_options", [...(form.shipping_options || []), { name: "", amount: 8.99, min_days: null, max_days: null }])}>+ ADD OPTION</button>
+          )}
+          <p className="t-mono-xs mt-[8px]" style={{ color: "var(--muted)" }}>DAYS ARE BUSINESS DAYS, SHOWN AT CHECKOUT. NO OPTIONS = FREE SHIPPING.</p>
+        </div>
 
         <p className="t-mono-sm mt-[18px] pt-[14px]" style={{ borderTop: "1px solid var(--hairline)" }}>TEASER TILES ON THE COUNTDOWN PAGE</p>
         {[0, 1, 2, 3].map((i) => {

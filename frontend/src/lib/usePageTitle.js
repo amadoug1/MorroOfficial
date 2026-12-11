@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const BASE = "MORRO";
+const BASE = "MORRO OFFICIAL";
 
 /** Sets the browser tab title, e.g. "Shop — MORRO". Pass nothing for the home page. */
 export function usePageTitle(title) {

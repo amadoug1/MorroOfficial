@@ -127,6 +127,7 @@ class SettingsUpdate(BaseModel):
     drop_password: Optional[str] = None
     announcement_text: Optional[str] = None
     shipping_fee: Optional[float] = None
+    shipping_options: Optional[List[dict]] = None
     wild_images: Optional[List[str]] = None
     teasers: Optional[List[dict]] = None
     popup: Optional[dict] = None
@@ -143,12 +144,18 @@ class UnlockRequest(BaseModel):
 
 DEFAULT_SETTINGS = {
     "drop_mode": False,
-    "drop_label": "DROP 01",
+    "drop_label": "MORRO ARCHIVE HOODIE",
     "drop_at": "",
     "drop_display_date": "FRI 05 DEC / 7:00 PM EST",
     "drop_password": "",
-    "announcement_text": "DROP 01 — OUT NOW · JOIN THE LIST FOR DROP 02",
+    "announcement_text": "MORRO ARCHIVE HOODIE — AVAILABLE NOW",
     "shipping_fee": None,
+    # Choices shown at Stripe Checkout. Empty list = fall back to the flat shipping_fee.
+    "shipping_options": [
+        {"name": "Standard Shipping", "amount": 8.99, "min_days": 5, "max_days": 7},
+        {"name": "Priority Shipping", "amount": 8.99, "min_days": 3, "max_days": 5},
+        {"name": "Express Shipping", "amount": 8.99, "min_days": 1, "max_days": 3},
+    ],
     "wild_images": ["", "", ""],
     "teasers": [
         {"number": "001", "label": "SOON", "image": "/brand/hoodie-01-flatlay.jpg"},
@@ -161,8 +168,8 @@ DEFAULT_SETTINGS = {
         "enabled": True,
         "delay_seconds": 12,
         "headline": "JOIN THE INNER CIRCLE",
-        "body": "Shop every drop before the public. Early access, drop dates and restocks — nothing else.",
-        "button": "GET EARLY ACCESS",
+        "body": "Restock alerts and news from MORRO OFFICIAL. Nothing else.",
+        "button": "JOIN",
         "image": "/brand/hoodie-02-front.jpg",
     },
     # Homepage / about copy and photos. Empty values fall back to the built-in text on the site.
@@ -692,6 +699,9 @@ async def get_admin_settings(user: dict = Depends(get_current_admin)):
 @api_router.put("/settings")
 async def update_settings(payload: SettingsUpdate, user: dict = Depends(get_current_admin)):
     update = payload.model_dump(exclude_unset=True)
+    if "shipping_options" in update:
+        update["shipping_options"] = clean_shipping_options(update["shipping_options"])
+        update["shipping_fee"] = None  # the options replace the old flat fee
     await get_settings_doc()
     if update:
         await db.settings.update_one({"key": "site"}, {"$set": update}, upsert=True)
@@ -767,6 +777,16 @@ async def finalize_order(session) -> Optional[dict]:
     }
     if shipping:
         update["shipping"] = {"name": _get(shipping, "name", ""), "address": _plain(_get(shipping, "address"))}
+    cost = _get(session, "shipping_cost")
+    if cost:
+        update["shipping_fee"] = (_get(cost, "amount_total", 0) or 0) / 100
+        rate = _get(cost, "shipping_rate")
+        try:
+            if isinstance(rate, str):
+                rate = await asyncio.to_thread(stripe.ShippingRate.retrieve, rate)
+            update["shipping_method"] = _get(rate, "display_name", "") or None
+        except Exception:  # noqa: BLE001 — the method name is nice to have
+            pass
     pi_id = update.get("stripe_payment_intent_id")
     if isinstance(pi_id, str):
         try:  # card brand and last 4 for the receipt; skipped quietly if Stripe can't be reached
@@ -810,6 +830,27 @@ async def take_stock(order: dict):
             await db.products.update_one({"_id": pid}, {"$set": {"sold_out": True}})
 
 
+NO_RETURNS_NOTE = ("All sales are final. MORRO OFFICIAL does not accept returns or offer refunds. "
+                   "Please check your size before you pay.")
+
+
+def clean_shipping_options(raw) -> list:
+    """Valid checkout shipping choices (Stripe allows up to 5)."""
+    out = []
+    for o in raw or []:
+        try:
+            name = str(o.get("name", "")).strip()[:60]
+            amount = round(float(o.get("amount")), 2)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if not name or amount < 0:
+            continue
+        lo, hi = o.get("min_days"), o.get("max_days")
+        days = isinstance(lo, int) and isinstance(hi, int) and 0 < lo <= hi
+        out.append({"name": name, "amount": amount, "min_days": lo if days else None, "max_days": hi if days else None})
+    return out[:5]
+
+
 @api_router.post("/checkout")
 async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_site_open)):
     if not req.items:
@@ -851,7 +892,8 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             "quantity": item.qty,
         })
     settings_doc = await get_settings_doc()
-    shipping_fee = settings_doc.get("shipping_fee")
+    ship_choices = clean_shipping_options(settings_doc.get("shipping_options"))
+    shipping_fee = None if ship_choices else settings_doc.get("shipping_fee")
     if shipping_fee:
         fee_cents = int(round(float(shipping_fee) * 100))
         total_cents += fee_cents
@@ -887,7 +929,17 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             shipping_address_collection={"allowed_countries": settings_doc.get("ship_countries") or ["US"]},
             phone_number_collection={"enabled": True},
             billing_address_collection="auto",
+            custom_text={"submit": {"message": NO_RETURNS_NOTE}},
         )
+        if ship_choices:
+            params["shipping_options"] = [{"shipping_rate_data": {
+                "type": "fixed_amount", "display_name": o["name"],
+                "fixed_amount": {"amount": int(round(o["amount"] * 100)), "currency": "usd"},
+                **({"delivery_estimate": {
+                    "minimum": {"unit": "business_day", "value": o["min_days"]},
+                    "maximum": {"unit": "business_day", "value": o["max_days"]}}}
+                   if o.get("min_days") and o.get("max_days") else {}),
+            }} for o in ship_choices]
         try:
             # "Keep me updated" box at checkout; buyers who tick it join the list.
             session = stripe.checkout.Session.create(**params, consent_collection={"promotions": "auto"})

@@ -84,7 +84,7 @@ export default function Studio() {
       <nav aria-label="Studio" className="md:w-[210px] md:shrink-0 md:sticky md:top-[70px] md:self-start md:h-[calc(100vh-70px)] md:overflow-y-auto"
         style={{ borderRight: "1px solid var(--hairline)" }}>
         <div className="px-[20px] md:px-[24px] pt-[22px] md:pt-[34px] pb-[10px] flex md:block items-baseline justify-between">
-          <p className="t-mono-sm" style={{ letterSpacing: ".22em", fontWeight: 500 }}>MORRO STUDIO</p>
+          <p className="t-mono-sm" style={{ letterSpacing: ".22em", fontWeight: 500 }}>MORRO OFFICIAL</p>
           <p className="t-mono-xs md:mt-[4px]" style={{ color: "var(--muted)" }}>{auth.email}</p>
         </div>
         <div className="flex md:flex-col gap-x-[18px] overflow-x-auto px-[20px] md:px-[24px] pb-[12px] md:pb-[24px] md:pt-[14px] border-b md:border-b-0"

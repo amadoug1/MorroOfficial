@@ -4,7 +4,7 @@ import { MenuWatermark } from "./Monogram";
 
 const LINKS = [
   ["Shop all", "/shop"],
-  ["Drop 01", "/shop?collection=drop-1"],
+  ["MORRO Archive Hoodie", "/product/mxxvi-hoodie"],
   ["Lookbook", "/lookbook"],
   ["About", "/about"],
 ];
@@ -51,7 +51,7 @@ export function MenuDrawer() {
           </ul>
         </nav>
         <div className="px-[25px] md:px-[40px] py-[20px]" style={{ borderTop: "1px solid var(--hairline)" }}>
-          <p className="t-mono-xs" style={{ color: "var(--muted)" }}>[ DROP 01 — OUT NOW ]</p>
+          <p className="t-mono-xs" style={{ color: "var(--muted)" }}>[ MORRO OFFICIAL ]</p>
         </div>
       </aside>
     </>

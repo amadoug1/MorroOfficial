@@ -21,7 +21,7 @@ export default function Lookbook() {
           <h1>
             <BecomingHeadline nowrap style={{ fontSize: 32 }}>LOOKBOOK</BecomingHeadline>
           </h1>
-          <span className="t-mono-xs" style={{ color: "var(--muted)" }}>14 LOOKS · DROP 01</span>
+          <span className="t-mono-xs" style={{ color: "var(--muted)" }}>14 LOOKS</span>
         </div>
         <DrawRule />
       </div>

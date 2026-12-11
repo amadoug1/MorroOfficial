@@ -3,7 +3,7 @@ import { useStore } from "../lib/store";
 
 export function AnnouncementBar() {
   const { settings } = useStore();
-  const text = settings?.announcement_text || "DROP 01 — OUT NOW · JOIN THE LIST FOR DROP 02";
+  const text = settings?.announcement_text || "MORRO ARCHIVE HOODIE — AVAILABLE NOW";
   return (
     <div
       data-testid="announcement-bar"

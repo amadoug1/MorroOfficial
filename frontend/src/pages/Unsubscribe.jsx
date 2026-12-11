@@ -18,7 +18,7 @@ export default function Unsubscribe() {
     if (!token) { setError("This link is missing its code. Use the unsubscribe link in any MORRO email."); return; }
     api.get(`/subscription/${encodeURIComponent(token)}`)
       .then(({ data }) => setSub(data))
-      .catch(() => setError("This link isn't valid anymore. Email support@morroofficial.com and we'll remove you by hand."));
+      .catch(() => setError("This link isn't valid anymore. Email contact@morroofficial.com and we'll remove you by hand."));
   }, [token]);
 
   const act = async (path, body, msg) => {
@@ -71,7 +71,7 @@ export default function Unsubscribe() {
             )}
             {note && <p className="t-body-copy mt-[25px]" role="status" data-testid="unsub-note">{note}</p>}
             <p className="mt-[40px]" style={{ fontSize: 12, lineHeight: 1.7, color: "var(--muted)" }}>
-              Want your data deleted entirely? Email support@morroofficial.com. Read our{" "}
+              Want your data deleted entirely? Email contact@morroofficial.com. Read our{" "}
               <Link to="/privacy" style={{ textDecoration: "underline" }}>Privacy Policy</Link>.
             </p>
           </>

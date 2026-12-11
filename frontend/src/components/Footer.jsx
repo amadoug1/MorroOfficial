@@ -23,7 +23,7 @@ function FooterWordmark() {
 }
 
 const COLUMNS = [
-  ["SHOP", [["Drop 01", "/shop?collection=drop-1"], ["Lookbook", "/lookbook"]]],
+  ["SHOP", [["Shop all", "/shop"], ["Lookbook", "/lookbook"]]],
   ["HELP", [["Shipping", "/shipping"], ["Returns", "/returns"], ["Privacy", "/privacy"], ["SMS Terms", "/sms-terms"], ["Contact", "/client-services"]]],
   ["FOLLOW", [["Instagram @morroxxvl", "https://www.instagram.com/morroxxvl/"]]],
 ];
@@ -73,7 +73,7 @@ export function Footer() {
           className="flex flex-col md:flex-row md:items-center justify-between gap-[15px] pt-[25px]"
           style={{ borderTop: "1px solid #1F1F1F" }}
         >
-          <p className="t-mono-xs" style={{ color: "#8F8F8F" }}>© 2026 MORRO</p>
+          <p className="t-mono-xs" style={{ color: "#8F8F8F" }}>© 2026 MORRO OFFICIAL</p>
           <LiveClock className="t-mono-xs" style={{ color: "#8F8F8F" }} />
           <p data-testid="region-note" className="t-mono-xs" style={{ color: "#8F8F8F" }}>SHIPPING ACROSS THE US · PRICES IN USD</p>
           <p className="t-mono-xs" style={{ color: "#8F8F8F" }}>

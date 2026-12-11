@@ -196,7 +196,7 @@ def _totals(order: dict) -> str:
         f'color:{INK};font-weight:{800 if bold else 400}">{v}</td></tr>')
     return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px">'
             f'{line("Subtotal", _money(items_total))}'
-            f'{line("Shipping", _money(ship) if ship else "Free")}'
+            f'{line(_e(order.get("shipping_method") or "Shipping"), _money(ship) if ship else "Free")}'
             f'{line("Total", _money(order.get("amount")) + " USD", True)}</table>')
 
 
@@ -312,22 +312,22 @@ def welcome_email(sub: dict) -> tuple:
     texts = sub.get("sms_status") in ("pending", "subscribed")
     sms_note = (f'<div style="height:14px;line-height:14px">&nbsp;</div>'
                 f'<div style="font-family:{SANS};font-size:15px;line-height:1.7;color:{INK}">'
-                f'Drop-day texts are on for your number too. Reply STOP to any text to turn them off.</div>') if texts else ""
+                f'Texts are on for your number too. Reply STOP to any text to turn them off.</div>') if texts else ""
     inner = f"""
 {_label("Inner circle")}
 <div style="height:14px;line-height:14px">&nbsp;</div>
 <div class="h1" style="font-family:{SANS};font-size:38px;font-weight:800;line-height:1;letter-spacing:-.01em;color:{INK};text-transform:uppercase">You're in.</div>
 <div style="height:22px;line-height:22px">&nbsp;</div>
 <div style="font-family:{SANS};font-size:15px;line-height:1.7;color:{INK}">
-When the next drop opens, you hear first and you shop first. Expect a short note before each release, early access for the list, and restock alerts when sizes come back. Nothing else.
+You'll hear from MORRO OFFICIAL first: restock alerts when sizes come back, and the occasional piece of news. Nothing else.
 </div>
 {sms_note}
 <div style="height:30px;line-height:30px">&nbsp;</div>
 {_button(site + "/lookbook", "See the lookbook")}
 <div style="height:24px;line-height:24px">&nbsp;</div>
-<div style="font-family:{SANS};font-size:13px;line-height:1.6;color:{MUTED}">Tip: move this email to your Primary inbox so the drop alert doesn't land in Promotions.</div>
+<div style="font-family:{SANS};font-size:13px;line-height:1.6;color:{MUTED}">Tip: move this email to your Primary inbox so our emails don't land in Promotions.</div>
 """
-    return ("You're in — MORRO", _shell("You hear first and shop first when the next drop opens.",
+    return ("You're in — MORRO OFFICIAL", _shell("Restock alerts and news from MORRO OFFICIAL.",
                                         "Welcome", inner, unsubscribe_url=unsub))
 
 
@@ -510,13 +510,13 @@ def _ny_time(iso: str) -> str:
 
 
 SECURITY_COPY = {
-    "signin": ("New sign-in to MORRO Studio", "Someone just signed in to your store's Studio.",
+    "signin": ("New sign-in to MORRO OFFICIAL", "Someone just signed in to your store's Studio.",
                "If this was you, there's nothing to do. If not, sign in and change your password "
                "right away; that also signs out every other device."),
-    "newdevice": ("New device signed in to MORRO Studio", "A new device just signed in to your store's Studio.",
+    "newdevice": ("New device signed in to MORRO OFFICIAL", "A new device just signed in to your store's Studio.",
                   "It used the emailed code, so it was probably you. If not, sign in and change your "
                   "password right away; that also signs out every other device."),
-    "password": ("Your Studio password was changed", "The password for MORRO Studio was just changed.",
+    "password": ("Your Studio password was changed", "The password for MORRO OFFICIAL was just changed.",
                  "All other devices were signed out. If you didn't do this, reply to this email "
                  "or contact your web developer immediately."),
     "locked": ("Studio sign-in paused after wrong passwords", "Someone typed the wrong password 5 times.",
@@ -545,7 +545,7 @@ def security_email(kind: str, info: dict) -> tuple:
 <div style="height:26px;line-height:26px">&nbsp;</div>
 {_button(site + "/admin?tab=account", "Open Studio account")}
 """
-    return subject, _shell(headline, "MORRO Studio", inner)
+    return subject, _shell(headline, "MORRO OFFICIAL", inner)
 
 
 async def security_alert(email: str, kind: str, info: dict) -> bool:
@@ -564,7 +564,7 @@ def code_email(code: str, info: dict) -> tuple:
     inner = f"""
 {_label("Sign-in code", INK)}
 <div style="height:12px;line-height:12px">&nbsp;</div>
-<div class="h1" style="font-family:{SANS};font-size:28px;font-weight:800;line-height:1.08;color:{INK};text-transform:uppercase">Your code for MORRO Studio</div>
+<div class="h1" style="font-family:{SANS};font-size:28px;font-weight:800;line-height:1.08;color:{INK};text-transform:uppercase">Your code for MORRO OFFICIAL</div>
 <div style="height:24px;line-height:24px">&nbsp;</div>
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>{digits}</tr></table>
 <div style="height:24px;line-height:24px">&nbsp;</div>
@@ -573,7 +573,7 @@ def code_email(code: str, info: dict) -> tuple:
 <div style="font-family:{SANS};font-size:13px;line-height:1.7;color:{MUTED}">Requested from {_e(_device(info.get("ua", "")))} · {_e(_ny_time(info.get("at", "")))}.<br>
 Didn't try to sign in? Someone has your password. Change it in Studio → Account, and don't share this code with anyone.</div>
 """
-    return f"{code} is your MORRO Studio code", _shell(f"Your sign-in code: {code}", "MORRO Studio", inner)
+    return f"{code} is your MORRO OFFICIAL code", _shell(f"Your sign-in code: {code}", "MORRO OFFICIAL", inner)
 
 
 async def login_code(email: str, code: str, info: dict) -> bool:

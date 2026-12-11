@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { Lock } from "lucide-react";
 import { api } from "../lib/store";
 import { ProductCard } from "../components/ProductCard";
 import { EmailCapture } from "../components/EmailCapture";
@@ -10,7 +9,6 @@ import { Hero } from "../components/Hero";
 import { Movement } from "../components/Movement";
 import { LookbookStrip } from "../components/LookbookStrip";
 import { Star, BecomingHeadline, DrawRule, EASE, useReducedMotion } from "../components/Star";
-import { Scramble } from "../components/Experience";
 import { MonogramField } from "../components/Monogram";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -98,36 +96,6 @@ function BrandSectionInner() {
   );
 }
 
-function LockedTeaser({ number }) {
-  const [notifyOpen, setNotifyOpen] = useState(false);
-  return (
-    <div data-testid={`teaser-${number}`} className="teaser-tile">
-      <div className="relative flex items-center justify-center overflow-hidden" style={{ aspectRatio: "4/5", background: "var(--black)" }}>
-        <span className="scanline" aria-hidden />
-        <Lock size={22} strokeWidth={1} color="#BDBDBD" className="teaser-lock" />
-        <span className="t-mono-xs absolute bottom-[10px] left-[10px]" style={{ color: "#BDBDBD" }}>
-          <Scramble text={`${number} / CLASSIFIED`} />
-        </span>
-      </div>
-      <div className="mt-[10px]">
-        <div className="flex justify-between items-baseline">
-          <p className="t-mono-sm">DROP 02</p>
-          <p className="t-mono-price" style={{ color: "var(--muted)" }}>— —</p>
-        </div>
-        {notifyOpen ? (
-          <div className="mt-[15px]">
-            <EmailCapture tag="drop-02" source="teaser" buttonLabel="NOTIFY ME" showSms={false} successText="YOU'RE ON THE LIST FOR DROP 02" />
-          </div>
-        ) : (
-          <button data-testid={`notify-${number}`} className="btn-secondary w-full mt-[15px]" style={{ height: 48 }} onClick={() => setNotifyOpen(true)}>
-            NOTIFY ME
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function SectionLabel({ children, dark = false }) {
   return (
     <motion.p
@@ -171,20 +139,17 @@ export default function Home() {
       {/* a) HERO */}
       <Hero product={product} />
 
-      {/* b) DROP 01 GRID */}
+      {/* b) PRODUCT */}
       <section className="px-[20px] md:px-[40px] py-[60px]" data-testid="drop-grid-section">
-        <SectionLabel>(01) DROP</SectionLabel>
+        <SectionLabel>(01) SHOP</SectionLabel>
         <div className="flex items-baseline justify-between mb-[15px]">
-          <h2><BecomingHeadline nowrap style={{ fontSize: 32 }}>DROP 01</BecomingHeadline></h2>
-          <span className="t-mono-xs" style={{ color: "var(--muted)" }}>1 AVAILABLE NOW · MORE SOON</span>
+          <h2><BecomingHeadline nowrap style={{ fontSize: 32 }}>AVAILABLE NOW</BecomingHeadline></h2>
+          <span className="t-mono-xs" style={{ color: "var(--muted)" }}>MORRO OFFICIAL</span>
         </div>
         <DrawRule style={{ marginBottom: 30 }} />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-[15px]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[15px] max-w-[840px]">
           {[
             product && <ProductCard key="p" product={product} quickAdd />,
-            <LockedTeaser key="002" number="002" />,
-            <LockedTeaser key="003" number="003" />,
-            <LockedTeaser key="004" number="004" />,
           ].filter(Boolean).map((el, i) => (
             <motion.div
               key={el.key}
@@ -268,14 +233,14 @@ export default function Home() {
         <SectionLabel>{hasWild ? "(06)" : "(05)"} JOIN</SectionLabel>
         <h2 className="mb-[20px]">
           <BecomingHeadline nowrap style={{ fontSize: "clamp(40px, 6vw, 88px)", lineHeight: 0.95 }}>
-            DON'T MISS DROP 02.
+            JOIN MORRO OFFICIAL.
           </BecomingHeadline>
         </h2>
         <p className="t-body-copy mb-[30px]">
-          First access, drop dates and restocks. Straight to your inbox.
+          Restock alerts and news. Straight to your inbox.
         </p>
         <div style={{ maxWidth: 560 }}>
-          <EmailCapture tag="drop-02-list" source="home" buttonLabel="JOIN" big successText="YOU'RE ON THE LIST. WATCH YOUR INBOX ON DROP DAY." />
+          <EmailCapture tag="newsletter" source="home" buttonLabel="JOIN" big successText="YOU'RE ON THE LIST." />
         </div>
       </section>
     </div>

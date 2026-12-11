@@ -4,10 +4,10 @@
 import { api } from "./store";
 
 export const EMAIL_CONSENT =
-  "By joining, you agree to receive emails from MORRO about drops, restocks and news. Unsubscribe any time.";
+  "By joining, you agree to receive emails from MORRO OFFICIAL about restocks and news. Unsubscribe any time.";
 
 export const SMS_CONSENT =
-  "By submitting your number, you agree to receive recurring automated marketing text messages (such as drop alerts and restocks) from MORRO at the number provided. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to cancel.";
+  "By submitting your number, you agree to receive recurring automated marketing text messages (such as restock alerts and news) from MORRO OFFICIAL at the number provided. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to cancel.";
 
 const STATE_KEY = "morro_list";
 const UTM_KEY = "morro_utm";

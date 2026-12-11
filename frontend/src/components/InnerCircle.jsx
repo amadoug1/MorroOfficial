@@ -237,10 +237,10 @@ function Sheet({ cfg, onClose }) {
           {step === "sms" && (
             <form onSubmit={submitPhone} noValidate className="flex flex-col flex-1" data-testid="ic-sms-form">
               <h2 id="ic-title" className="font-display" style={{ fontSize: "clamp(30px, 4.4vw, 42px)", lineHeight: 0.95, fontWeight: 800 }}>
-                DROPS SELL OUT FAST.
+                SIZES SELL OUT FAST.
               </h2>
               <p className="t-body-copy mt-[16px] mb-[26px]" style={{ maxWidth: 360 }}>
-                Get a text the minute it opens. Texts are only for drops and restocks.
+                Get a text when your size is back. Texts are only for restocks and news.
               </p>
               <label htmlFor="ic-phone" className="sr-only">Mobile number</label>
               <div className="flex" style={{ border: "1px solid var(--ink)", height: 54 }}>
@@ -254,7 +254,7 @@ function Sheet({ cfg, onClose }) {
                 />
               </div>
               <button type="submit" disabled={busy} className="btn-primary w-full mt-[10px]" style={{ height: 54 }} data-testid="ic-submit-phone">
-                {busy ? "ONE SECOND…" : "TEXT ME DROPS →"}
+                {busy ? "ONE SECOND…" : "TEXT ME →"}
               </button>
               <button type="button" className="t-mono-xs mt-[14px] self-center" style={{ color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}
                 onClick={() => setStep("done")} data-testid="ic-skip-sms">
@@ -275,8 +275,8 @@ function Sheet({ cfg, onClose }) {
                 YOU'RE IN.
               </h2>
               <p className="t-body-copy mt-[16px]" style={{ maxWidth: 360 }}>
-                Drop news goes to <strong>{email.trim().toLowerCase()}</strong>
-                {smsOn ? <> and texts to <strong>{phone}</strong></> : null}. Watch for a welcome email — move it to your main inbox so the drop alert doesn't land in Promotions.
+                News goes to <strong>{email.trim().toLowerCase()}</strong>
+                {smsOn ? <> and texts to <strong>{phone}</strong></> : null}. Watch for a welcome email — move it to your main inbox so our emails don't land in Promotions.
               </p>
               <button className="btn-secondary w-full mt-[28px]" style={{ height: 54 }} onClick={() => onClose(true)} data-testid="ic-done-close">
                 KEEP BROWSING

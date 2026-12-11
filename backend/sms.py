@@ -22,11 +22,11 @@ import urllib.request
 logger = logging.getLogger(__name__)
 
 BRAND = "MORRO"
-CONFIRM_TEXT = (f"{BRAND}: Reply Y to get drop alerts by text. Up to 6 msgs/mo. "
+CONFIRM_TEXT = (f"{BRAND}: Reply Y to get restock alerts by text. Up to 6 msgs/mo. "
                 "Msg & data rates may apply. Reply HELP for help, STOP to cancel.")
 WELCOME_TEXT = (f"{BRAND}: You're in. You'll get a text when each drop opens. "
                 "Reply STOP to cancel, HELP for help.")
-HELP_TEXT = (f"{BRAND} drop alerts. Help: support@morroofficial.com. "
+HELP_TEXT = (f"{BRAND} alerts. Help: contact@morroofficial.com. "
              "Up to 6 msgs/mo. Msg & data rates may apply. Reply STOP to cancel.")
 STOP_TEXT = f"{BRAND}: You're unsubscribed and won't get more texts. Reply START to rejoin."
 

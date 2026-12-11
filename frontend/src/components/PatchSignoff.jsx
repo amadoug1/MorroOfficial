@@ -68,7 +68,7 @@ export function PatchSignoff() {
         )}
       </div>
       <p className="t-mono-xs mt-[18px]" style={{ color: "var(--muted)", letterSpacing: "0.14em" }}>
-        MORRO · DROP 01
+        MORRO OFFICIAL
       </p>
     </section>
   );

@@ -5,9 +5,9 @@ import { Title, Label, Notice, PhotoField, field, area, errText } from "./ui";
 // Defaults match what's built into the site, so an empty field means "use the original".
 export const CONTENT_DEFAULTS = {
   hero_tag: "[ OUT NOW ]",
-  hero_title: "DROP 01",
-  hero_body: "The first piece from MORRO. One hoodie, faded black. The art of becoming starts here.",
-  hero_button: "SHOP THE DROP",
+  hero_title: "MORRO ARCHIVE HOODIE",
+  hero_body: "The MORRO Archive Hoodie. Faded black, slightly oversized with a cropped feel. The art of becoming starts here.",
+  hero_button: "SHOP NOW",
   hero_image: "/brand/02-hero-mobile.jpg",
   hero_footnote: "001 — MORRO ARCHIVE HOODIE · FADED BLACK · LOOKS 01—14",
   brand_paragraph: "MORRO is about growth, evolution and becoming a better version of yourself. It's built for individuality and ambition, and for anyone who knows their past doesn't define their future. You're always becoming something greater.",

@@ -4,8 +4,8 @@ import { useStore, api } from "../lib/store";
 import { srcSet } from "@/lib/img";
 
 const RECOMMENDED = [
-  ["Drop 01", "/shop?collection=drop-1"],
-  ["Morro Archive Hoodie", "/product/mxxvi-hoodie"],
+  ["Shop all", "/shop"],
+  ["MORRO Archive Hoodie", "/product/mxxvi-hoodie"],
 ];
 
 export function SearchOverlay() {

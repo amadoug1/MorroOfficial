@@ -22,7 +22,7 @@ export default function Shop() {
       .finally(() => setLoading(false));
   }, [collection]);
 
-  const title = collection === "drop-1" ? "DROP 01" : "SHOP ALL";
+  const title = "SHOP ALL";
   const gridCols =
     products.length === 1
       ? "grid grid-cols-1 md:grid-cols-2 gap-[15px] max-w-[840px]"

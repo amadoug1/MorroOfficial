@@ -105,7 +105,7 @@ function OrderDetail({ id, onBack, onChanged }) {
             </div>
           ))}
           <div className="py-[14px] flex justify-between" style={{ borderTop: "1px solid var(--ink)" }}>
-            <span className="t-mono-xs" style={{ color: "var(--muted)" }}>SHIPPING {o.shipping_fee ? money(o.shipping_fee) : "FREE"} · {o.payment_method ? `${o.payment_method.brand.toUpperCase()} ···· ${o.payment_method.last4}` : "STRIPE"}</span>
+            <span className="t-mono-xs" style={{ color: "var(--muted)" }}>{(o.shipping_method || "SHIPPING").toUpperCase()} {o.shipping_fee ? money(o.shipping_fee) : "FREE"} · {o.payment_method ? `${o.payment_method.brand.toUpperCase()} ···· ${o.payment_method.last4}` : "STRIPE"}</span>
             <span className="t-mono-sm">TOTAL {money(o.amount)}</span>
           </div>
 

@@ -37,7 +37,7 @@ export function EmailCapture({
   successText = "THANK YOU",
   successButton = "YOU'RE IN",
   showSms = true,
-  smsLabel = "ALSO TEXT ME ON DROP DAY",
+  smsLabel = "ALSO TEXT ME RESTOCKS",
   big = false,
   compact = false,
 }) {

@@ -130,8 +130,11 @@ export function CartDrawer() {
               <span className="t-mono-sm">SUBTOTAL</span>
               <span className="t-mono-price" data-testid="cart-subtotal">${subtotal.toFixed(2)} USD</span>
             </div>
-            <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted)" }} data-testid="cart-shipping-note">
-              SHIPPING: CALCULATED AT CHECKOUT
+            <p className="t-mono-xs mb-[6px]" style={{ color: "var(--muted)" }} data-testid="cart-shipping-note">
+              SHIPPING: $8.99 · STANDARD, PRIORITY OR EXPRESS AT CHECKOUT
+            </p>
+            <p className="t-mono-xs mb-[20px]" data-testid="cart-no-returns">
+              ALL SALES FINAL · NO RETURNS OR REFUNDS
             </p>
             {error && <p className="t-mono-xs mb-[10px]" data-testid="cart-checkout-error">{error}</p>}
             <button

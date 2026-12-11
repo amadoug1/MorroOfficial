@@ -114,13 +114,13 @@ export default function DropMode() {
       >
         <span>● STORE CLOSED</span>
         <span data-testid="local-clock">LOCAL TIME {clock}</span>
-        {displayDate ? <span className="hidden md:inline">NEXT DROP: {displayDate}</span> : <span className="hidden md:inline">NEXT DROP: SOON</span>}
+        {displayDate ? <span className="hidden md:inline">OPENS: {displayDate}</span> : <span className="hidden md:inline">NEXT DROP: SOON</span>}
       </div>
 
       <div className="relative z-[1] flex flex-col items-center px-[20px] pt-[60px] pb-[80px] text-center">
         <BrandMark variant="white" size={64} />
         <p className="t-mono-sm mt-[25px] mb-[30px]" style={{ color: "var(--muted-dark)" }}>
-          [ {(settings?.drop_label || "DROP 01").toUpperCase()} ]
+          [ {(settings?.drop_label || "MORRO OFFICIAL").toUpperCase()} ]
         </p>
 
         {/* Peephole */}
