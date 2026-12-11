@@ -153,8 +153,8 @@ DEFAULT_SETTINGS = {
     # Choices shown at Stripe Checkout. Empty list = fall back to the flat shipping_fee.
     "shipping_options": [
         {"name": "Standard Shipping", "amount": 8.99, "min_days": 5, "max_days": 7},
-        {"name": "Priority Shipping", "amount": 8.99, "min_days": 3, "max_days": 5},
-        {"name": "Express Shipping", "amount": 8.99, "min_days": 1, "max_days": 3},
+        {"name": "Priority Shipping", "amount": 12.99, "min_days": 3, "max_days": 5},
+        {"name": "Express Shipping", "amount": 19.99, "min_days": 1, "max_days": 3},
     ],
     "wild_images": ["", "", ""],
     "teasers": [

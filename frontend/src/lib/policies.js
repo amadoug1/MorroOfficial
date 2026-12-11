@@ -7,17 +7,17 @@ export const NO_RETURNS =
   "All sales are final. MORRO OFFICIAL does not accept returns or offer refunds, so please check your size before you order.";
 
 export const SHIPPING_SUMMARY =
-  "Standard, Priority or Express shipping, $8.99 each, chosen at checkout. Orders ship from the US and tracking is emailed the moment your order leaves. All sales are final: no returns or refunds.";
+  "Standard $8.99, Priority $12.99 or Express $19.99, chosen at checkout. Orders ship from the US and tracking is emailed the moment your order leaves. All sales are final: no returns or refunds.";
 
 export const FIT_NOTES =
-  "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel. Not sure about your size? Ask us in the chat before you order.";
+  "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel. Not sure about your size? Email us before you order.";
 
 export const PAGES = {
   shipping: {
     title: "SHIPPING",
     sections: [
       ["PROCESSING", "Every order is packed by hand. Orders ship within 2–4 business days (Monday to Friday, excluding US holidays)."],
-      ["DELIVERY", "We currently ship within the United States. Choose at checkout: Standard Shipping (5–7 business days), Priority Shipping (3–5 business days) or Express Shipping (1–3 business days). Each is $8.99."],
+      ["DELIVERY", "We currently ship within the United States. Choose at checkout: Standard Shipping $8.99 (5–7 business days), Priority Shipping $12.99 (3–5 business days) or Express Shipping $19.99 (1–3 business days)."],
       ["TRACKING", "You'll receive an email with your tracking number as soon as your order ships. If it hasn't moved in 5 business days, write to us and we'll chase it."],
       ["ADDRESS CHANGES", "Need to change your address? Email us within 12 hours of ordering with your order number. Once a parcel has shipped we can't redirect it."],
       ["LOST OR DAMAGED", "If your parcel arrives damaged or is marked delivered but never reached you, contact us within 7 days of the delivery date and we'll make it right."],
@@ -28,8 +28,8 @@ export const PAGES = {
     sections: [
       ["ALL SALES ARE FINAL", "MORRO OFFICIAL does not accept returns or exchanges and does not offer refunds. Please check the fit notes and your size before you order."],
       ["FIT", "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel."],
-      ["DAMAGED OR WRONG ITEM", "If your order arrives damaged or we sent the wrong item, contact us through the website chat within 7 days of delivery with your order number and a photo, and we'll make it right."],
-      ["QUESTIONS", "Need help with an order? Contact us through the website chat."],
+      ["DAMAGED OR WRONG ITEM", "If your order arrives damaged or we sent the wrong item, email us within 7 days of delivery with your order number and a photo, and we'll make it right."],
+      ["QUESTIONS", `Need help with an order? Email ${CONTACT_EMAIL} or use the form on our Client Services page.`],
     ],
   },
   sms: {

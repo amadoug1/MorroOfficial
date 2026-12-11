@@ -10,9 +10,9 @@ const FAQS = [
   ["DO YOU ACCEPT RETURNS?", "No. MORRO OFFICIAL does not accept returns."],
   ["DO YOU OFFER REFUNDS?", "No returns or refunds. All sales are final, so please check your size before you order."],
   ["HOW DOES THE HOODIE FIT?", "The MORRO Archive Hoodie has a slightly oversized fit with a cropped feel."],
-  ["WHAT ARE THE SHIPPING OPTIONS?", "Standard (5–7 business days), Priority (3–5) or Express (1–3), $8.99 each, chosen at checkout. Tracking is emailed when your order ships."],
-  ["NEED HELP WITH AN ORDER?", "Message us here with your order number and we'll get back to you."],
-  ["HAVE ANOTHER QUESTION?", "Reach out with the message box on this page for assistance."],
+  ["WHAT ARE THE SHIPPING OPTIONS?", "Standard $8.99 (5–7 business days), Priority $12.99 (3–5) or Express $19.99 (1–3), chosen at checkout. Tracking is emailed when your order ships."],
+  ["NEED HELP WITH AN ORDER?", `Email ${CONTACT_EMAIL} or use the contact form with your order number, and we'll get back to you.`],
+  ["HAVE ANOTHER QUESTION?", `Send us a message with the contact form or email ${CONTACT_EMAIL}.`],
 ];
 
 export default function ClientServices() {
@@ -69,7 +69,7 @@ export default function ClientServices() {
           )}
         </div>
         <div>
-          <p className="t-mono-sm mb-[25px]" style={{ color: "var(--muted)" }}>GOOD TO KNOW</p>
+          <p className="t-mono-sm mb-[25px]" style={{ color: "var(--muted)" }}>FREQUENTLY ASKED</p>
           <p className="t-mono-sm mb-[18px] py-[12px] px-[14px]" style={{ background: "var(--ink)", color: "white" }} data-testid="no-returns-note">
             ALL SALES ARE FINAL. NO RETURNS OR REFUNDS.
           </p>

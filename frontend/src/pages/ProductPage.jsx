@@ -318,7 +318,7 @@ export default function ProductPage() {
                 ${product.price.toFixed(2)} USD
               </p>
               <p className="t-mono-sm mb-[30px]" style={{ color: "var(--muted)" }} data-testid="shipping-note">
-                + $8.99 SHIPPING
+                + SHIPPING FROM $8.99
               </p>
 
               {/* Authenticity note */}
