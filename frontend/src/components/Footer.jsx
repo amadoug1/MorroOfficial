@@ -60,7 +60,7 @@ export function Footer() {
         </div>
         <div data-testid="footer-signup">
           <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted-dark)" }}>THE INNER CIRCLE</p>
-          <p className="t-mono-sm mb-[18px]" style={{ color: "var(--paper)", lineHeight: 1.6 }}>EARLY ACCESS TO EVERY DROP. RESTOCKS FIRST.</p>
+          <p className="t-mono-sm mb-[18px]" style={{ color: "var(--paper)", lineHeight: 1.6 }}>RESTOCK ALERTS AND NEWS. NOTHING ELSE.</p>
           <EmailCapture source="footer" tag="footer" dark compact buttonLabel="JOIN" successText="YOU'RE IN. WATCH YOUR INBOX." smsLabel="ALSO TEXT ME WHEN IT DROPS" />
         </div>
         </div>

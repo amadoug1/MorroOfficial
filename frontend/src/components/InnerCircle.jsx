@@ -225,7 +225,7 @@ function Sheet({ cfg, onClose }) {
                 aria-invalid={!!error} aria-describedby="ic-error"
               />
               <button type="submit" disabled={busy} className="btn-primary w-full mt-[10px]" style={{ height: 54 }} data-testid="ic-submit-email">
-                {busy ? "ONE SECOND…" : `${cfg.button || "GET EARLY ACCESS"} →`}
+                {busy ? "ONE SECOND…" : `${cfg.button || "JOIN"} →`}
               </button>
               <button type="button" className="t-mono-xs mt-[12px] self-center" data-testid="ic-already"
                 style={{ color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}

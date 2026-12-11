@@ -50,7 +50,7 @@ export default function Unsubscribe() {
             <p className="t-mono-sm mb-[30px]" style={{ color: "var(--muted)" }}>{sub.email}{sub.phone ? ` · ${sub.phone}` : ""}</p>
 
             <Row
-              label="EMAIL — DROPS, EARLY ACCESS, RESTOCKS"
+              label="EMAIL — RESTOCKS AND NEWS"
               state={emailOn ? "ON" : "OFF"}
               action={emailOn ? "UNSUBSCRIBE" : "RESUBSCRIBE"}
               busy={busy === "/unsubscribeemail" || busy === "/resubscribe"}

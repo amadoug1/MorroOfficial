@@ -114,7 +114,7 @@ export default function DropMode() {
       >
         <span>● STORE CLOSED</span>
         <span data-testid="local-clock">LOCAL TIME {clock}</span>
-        {displayDate ? <span className="hidden md:inline">OPENS: {displayDate}</span> : <span className="hidden md:inline">NEXT DROP: SOON</span>}
+        {displayDate ? <span className="hidden md:inline">OPENS: {displayDate}</span> : <span className="hidden md:inline">OPENING SOON</span>}
       </div>
 
       <div className="relative z-[1] flex flex-col items-center px-[20px] pt-[60px] pb-[80px] text-center">
@@ -175,7 +175,7 @@ export default function DropMode() {
             tag="early-access"
             source="drop-page"
             dark
-            buttonLabel="GET EARLY ACCESS"
+            buttonLabel="JOIN"
             successText="YOU'RE ON THE LIST. WATCH YOUR INBOX ON DROP DAY."
             smsLabel="ALSO TEXT ME WHEN IT DROPS"
           />
