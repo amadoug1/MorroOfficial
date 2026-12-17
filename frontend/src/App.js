@@ -19,6 +19,7 @@ import Account from "@/pages/Account";
 import Studio from "@/studio/Studio";
 import DropMode from "@/pages/DropMode";
 import { PaymentSuccess, PaymentCancel } from "@/pages/PaymentPages";
+import Checkout from "@/pages/Checkout";
 import NotFound from "@/pages/NotFound";
 import Unsubscribe from "@/pages/Unsubscribe";
 import { InnerCircle } from "@/components/InnerCircle";
@@ -119,6 +120,7 @@ function Layout() {
             <Route path="/unsubscribe" element={<Unsubscribe />} />
             <Route path="/account" element={<Account />} />
             <Route path="/admin" element={<Studio />} />
+            <Route path="/checkout" element={<Checkout />} />
             <Route path="/payment/success" element={<PaymentSuccess />} />
             <Route path="/payment/cancel" element={<PaymentCancel />} />
             <Route path="*" element={<NotFound />} />

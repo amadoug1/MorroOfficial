@@ -11,7 +11,7 @@ import {
 } from "@/lib/consent";
 
 // Pages where a signup prompt would get in the way.
-const QUIET_PATHS = ["/admin", "/account", "/payment", "/privacy", "/sms-terms", "/unsubscribe", "/returns", "/shipping"];
+const QUIET_PATHS = ["/checkout", "/admin", "/account", "/payment", "/privacy", "/sms-terms", "/unsubscribe", "/returns", "/shipping"];
 const SNOOZE_DAYS = 14;
 const SHOWN_KEY = "morro_ic_shown";
 const START_KEY = "morro_ic_start";

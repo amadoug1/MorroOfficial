@@ -7,7 +7,7 @@ export const NO_RETURNS =
   "All sales are final. MORRO OFFICIAL does not accept returns or offer refunds, so please check your size before you order.";
 
 export const SHIPPING_SUMMARY =
-  "Standard $8.99, Priority $12.99 or Express $19.99, chosen at checkout. Orders ship from the US and tracking is emailed the moment your order leaves. All sales are final: no returns or refunds.";
+  "Exact USPS shipping to your address: Standard, Priority or Express, chosen at checkout. Orders ship from the US and tracking is emailed the moment your order leaves. All sales are final: no returns or refunds.";
 
 // Model sizes, shown next to the size picker as a fit guide.
 export const MODELS = [
@@ -23,7 +23,7 @@ export const PAGES = {
     title: "SHIPPING",
     sections: [
       ["PROCESSING", "Every order is packed by hand. Orders ship within 2–4 business days (Monday to Friday, excluding US holidays)."],
-      ["DELIVERY", "We currently ship within the United States. Choose at checkout: Standard Shipping $8.99 (5–7 business days), Priority Shipping $12.99 (3–5 business days) or Express Shipping $19.99 (1–3 business days)."],
+      ["DELIVERY", "We currently ship within the United States. You pay the exact USPS price to your address, shown at checkout once you enter it. Choose Standard (USPS Ground Advantage, 5–7 business days), Priority (USPS Priority Mail, 3–5 business days) or Express (USPS Priority Mail Express, 1–3 business days)."],
       ["TRACKING", "You'll receive an email with your tracking number as soon as your order ships. If it hasn't moved in 5 business days, write to us and we'll chase it."],
       ["ADDRESS CHANGES", "Need to change your address? Email us within 12 hours of ordering with your order number. Once a parcel has shipped we can't redirect it."],
       ["LOST OR DAMAGED", "If your parcel arrives damaged or is marked delivered but never reached you, contact us within 7 days of the delivery date and we'll make it right."],

@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Minus, Plus } from "lucide-react";
-import { useStore, api } from "../lib/store";
+import { useStore } from "../lib/store";
 import { StarPatch, Star } from "./Star";
 import { thumb } from "@/lib/img";
 
@@ -28,23 +27,11 @@ function QtyNumber({ value, testid }) {
 
 export function CartDrawer() {
   const { cart, cartOpen, setCartOpen, updateQty, removeLine, subtotal, cartCount } = useStore();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const checkout = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const { data } = await api.post("/checkout", {
-        items: cart,
-        origin_url: window.location.origin,
-      });
-      window.location.href = data.checkout_url;
-    } catch (e) {
-      setError(e.response?.data?.detail || "Checkout unavailable right now");
-      setLoading(false);
-    }
+  const checkout = () => {
+    setCartOpen(false);
+    navigate("/checkout");
   };
 
   return (
@@ -131,20 +118,19 @@ export function CartDrawer() {
               <span className="t-mono-price" data-testid="cart-subtotal">${subtotal.toFixed(2)} USD</span>
             </div>
             <p className="t-mono-xs mb-[6px]" style={{ color: "var(--muted)" }} data-testid="cart-shipping-note">
-              SHIPPING FROM $8.99 · CHOOSE AT CHECKOUT
+              SHIPPING CALCULATED AT CHECKOUT · USPS
             </p>
             <p className="t-mono-xs mb-[20px]" data-testid="cart-no-returns">
               ALL SALES FINAL · NO RETURNS OR REFUNDS
             </p>
-            {error && <p className="t-mono-xs mb-[10px]" data-testid="cart-checkout-error">{error}</p>}
             <button
               data-testid="checkout-button"
               className="btn-primary w-full"
               onClick={checkout}
-              disabled={loading}
+              
             >
               <span className="btn-star"><Star size={16} /></span>
-              {loading ? "REDIRECTING…" : "CHECKOUT"}
+              CHECKOUT
             </button>
           </div>
         )}

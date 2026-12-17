@@ -25,6 +25,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import audience
 import notify
 import studio
+import usps
 
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -32,6 +33,7 @@ db = client[os.environ['DB_NAME']]
 
 stripe.api_key = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ALGORITHM = "HS256"
 DROP_PASS_HOURS = 24
@@ -117,6 +119,17 @@ class CartLine(BaseModel):
 class CheckoutRequest(BaseModel):
     items: List[CartLine]
     origin_url: str
+    ui: Optional[str] = None  # "elements" = on-site checkout with live USPS shipping
+
+
+class ShippingUpdate(BaseModel):
+    checkout_session_id: str
+    shipping_details: dict
+
+
+class CheckoutOptIn(BaseModel):
+    checkout_session_id: str
+    opt_in: bool = False
 
 
 class SettingsUpdate(BaseModel):
@@ -785,6 +798,7 @@ async def finalize_order(session) -> Optional[dict]:
             if isinstance(rate, str):
                 rate = await asyncio.to_thread(stripe.ShippingRate.retrieve, rate)
             update["shipping_method"] = _get(rate, "display_name", "") or None
+            update["shipping_service"] = _get(_get(rate, "metadata", {}), "usps_service") or None
         except Exception:  # noqa: BLE001 — the method name is nice to have
             pass
     pi_id = update.get("stripe_payment_intent_id")
@@ -805,7 +819,8 @@ async def finalize_order(session) -> Optional[dict]:
     if order:
         await take_stock(order)
         await notify.order_paid(order)
-        opted_in = _get(_get(session, "consent", {}), "promotions") == "opt_in"
+        opted_in = (_get(_get(session, "consent", {}), "promotions") == "opt_in"
+                    or bool(order.get("marketing_opt_in")))
         try:
             await audience.record_buyer(db, order, opted_in)
         except Exception as e:  # noqa: BLE001 — the list must never block an order
@@ -893,7 +908,8 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
         })
     settings_doc = await get_settings_doc()
     ship_choices = clean_shipping_options(settings_doc.get("shipping_options"))
-    shipping_fee = None if ship_choices else settings_doc.get("shipping_fee")
+    on_site = req.ui == "elements" and bool(STRIPE_PUBLISHABLE_KEY)
+    shipping_fee = None if (ship_choices or on_site) else settings_doc.get("shipping_fee")
     if shipping_fee:
         fee_cents = int(round(float(shipping_fee) * 100))
         total_cents += fee_cents
@@ -917,6 +933,8 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
     }
     result = await db.orders.insert_one(order_doc)
     order_id = str(result.inserted_id)
+    if on_site:
+        return await _create_onsite_session(req, line_items, order_doc, result.inserted_id, settings_doc)
     try:
         origin = safe_origin(req.origin_url)
         params = dict(
@@ -954,6 +972,102 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
         raise HTTPException(status_code=500, detail="Checkout is temporarily unavailable. Please try again in a few minutes.")
     await db.orders.update_one({"_id": result.inserted_id}, {"$set": {"session_id": session.id}})
     return {"checkout_url": session.url, "session_id": session.id}
+
+
+async def _create_onsite_session(req: CheckoutRequest, line_items: list, order_doc: dict, oid, settings_doc: dict):
+    """Checkout on morroofficial.com/checkout. Shipping is priced live by USPS once the address is in."""
+    origin = safe_origin(req.origin_url)
+    try:
+        session = await asyncio.to_thread(
+            stripe.checkout.Session.create,
+            ui_mode="elements",
+            line_items=line_items,
+            mode="payment",
+            return_url=f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+            metadata={"order_id": str(oid), "order_number": order_doc["order_number"]},
+            client_reference_id=order_doc["order_number"],
+            shipping_address_collection={"allowed_countries": settings_doc.get("ship_countries") or ["US"]},
+            permissions={"update_shipping_details": "server_only"},
+            phone_number_collection={"enabled": True},
+        )
+    except stripe.error.StripeError as e:
+        logger.error("Stripe error: %s", e)
+        await db.orders.delete_one({"_id": oid})
+        raise HTTPException(status_code=500, detail="Checkout is temporarily unavailable. Please try again in a few minutes.")
+    qty = sum(i["qty"] for i in order_doc["items"])
+    await db.orders.update_one({"_id": oid}, {"$set": {"session_id": session.id, "checkout_ui": "elements", "item_count": qty}})
+    return {"client_secret": session.client_secret, "session_id": session.id,
+            "publishable_key": STRIPE_PUBLISHABLE_KEY, "order_number": order_doc["order_number"]}
+
+
+async def live_shipping_options(dest_zip: str, qty: int) -> list:
+    """Checkout shipping choices priced by USPS for this address. Flat prices if USPS is down."""
+    settings_doc = await get_settings_doc()
+    choices = clean_shipping_options(settings_doc.get("shipping_options")) or clean_shipping_options(
+        DEFAULT_SETTINGS["shipping_options"])
+    quotes = await usps.quote(dest_zip, qty)
+    out = []
+    for o in choices:
+        service = usps.service_for(o["name"])
+        amount = quotes.get(service, o["amount"]) if quotes else o["amount"]
+        if quotes and service not in quotes:
+            continue  # USPS doesn't offer this service to that address
+        out.append({"shipping_rate_data": {
+            "type": "fixed_amount", "display_name": o["name"],
+            "fixed_amount": {"amount": int(round(amount * 100)), "currency": "usd"},
+            "metadata": {"usps_service": service, "priced_by": "usps" if quotes else "flat"},
+            **({"delivery_estimate": {
+                "minimum": {"unit": "business_day", "value": o["min_days"]},
+                "maximum": {"unit": "business_day", "value": o["max_days"]}}}
+               if o.get("min_days") and o.get("max_days") else {}),
+        }})
+    return out
+
+
+def _shipping_error(message: str):
+    return {"type": "error", "message": message}
+
+
+@api_router.post("/checkout/shipping")
+async def update_checkout_shipping(req: ShippingUpdate):
+    """Called by the checkout page when the customer saves an address: price it, then lock it in."""
+    order = await db.orders.find_one({"session_id": req.checkout_session_id, "checkout_ui": "elements"})
+    if not order or order.get("payment_status") == "paid":
+        return _shipping_error("This checkout has expired. Go back to your bag and try again.")
+    details = req.shipping_details or {}
+    addr = details.get("address") or {}
+    name = str(details.get("name") or "").strip()[:100]
+    clean = {k: (str(addr.get(k) or "").strip()[:120] or None)
+             for k in ("line1", "line2", "city", "state", "postal_code", "country")}
+    if clean["country"] != "US":
+        return _shipping_error("We only ship within the United States right now.")
+    if not (name and clean["line1"] and clean["city"] and clean["state"] and clean["postal_code"]):
+        return _shipping_error("Enter your full name and shipping address.")
+    zip5 = "".join(c for c in clean["postal_code"] if c.isdigit())[:5]
+    if len(zip5) != 5:
+        return _shipping_error("Enter a valid 5-digit ZIP code.")
+    options = await live_shipping_options(zip5, order.get("item_count") or 1)
+    if not options:
+        return _shipping_error("We can't ship to that address. Check it and try again.")
+    try:
+        await asyncio.to_thread(
+            stripe.checkout.Session.modify, req.checkout_session_id,
+            collected_information={"shipping_details": {
+                "name": name, "address": {k: v for k, v in clean.items() if v}}},
+            shipping_options=options,
+        )
+    except stripe.error.StripeError as e:
+        logger.error("Could not update checkout shipping: %s", e)
+        return _shipping_error("We couldn't price shipping for that address. Try again.")
+    return {"type": "object", "value": {"succeeded": True}}
+
+
+@api_router.post("/checkout/opt-in")
+async def checkout_opt_in(req: CheckoutOptIn):
+    """The 'keep me updated' box on the checkout page. Counted only once the order is paid."""
+    await db.orders.update_one({"session_id": req.checkout_session_id, "payment_status": {"$ne": "paid"}},
+                               {"$set": {"marketing_opt_in": bool(req.opt_in)}})
+    return {"ok": True}
 
 
 @api_router.get("/payments/status/{session_id}")
