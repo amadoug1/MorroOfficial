@@ -125,6 +125,13 @@ class CheckoutRequest(BaseModel):
 class ShippingUpdate(BaseModel):
     checkout_session_id: str
     shipping_details: dict
+    phone: Optional[str] = None
+
+
+class ExpressRequest(BaseModel):
+    checkout_session_id: str
+    shipping_option: str  # display name of the option picked on the page
+    email: Optional[str] = None
 
 
 class CheckoutOptIn(BaseModel):
@@ -773,6 +780,11 @@ def _plain(obj):
     return obj.to_dict() if hasattr(obj, "to_dict") else dict(obj)
 
 
+def by_session(sid: str) -> dict:
+    """An order is found by its checkout session or by an Apple Pay / Google Pay session made for it."""
+    return {"$or": [{"session_id": sid}, {"express_session_ids": sid}]}
+
+
 async def finalize_order(session) -> Optional[dict]:
     """Mark the order paid, store who bought it and where it ships, and send the emails once."""
     details = _get(session, "customer_details", {})
@@ -810,12 +822,21 @@ async def finalize_order(session) -> Optional[dict]:
                 update["payment_method"] = {"brand": _get(card, "brand", ""), "last4": _get(card, "last4")}
         except Exception:  # noqa: BLE001
             pass
-    update = {k: v for k, v in update.items() if v is not None}
     sid = _get(session, "id")
-    await db.orders.update_one({"session_id": sid}, {"$set": update})
+    if not shipping or not update.get("customer_phone"):
+        # Wallet payments carry no address: it was priced and saved on the checkout page.
+        priced = (await db.orders.find_one(by_session(sid), {"priced_shipping": 1}) or {}).get("priced_shipping") or {}
+        if not shipping and priced.get("address"):
+            update["shipping"] = {"name": priced.get("name", ""), "address": priced["address"]}
+            update["customer_name"] = update.get("customer_name") or priced.get("name", "")
+        if not update.get("customer_phone") and priced.get("phone"):
+            update["customer_phone"] = priced["phone"]
+    update = {k: v for k, v in update.items() if v not in (None, "")}
+    update["session_id"] = sid  # the session that was actually paid
+    await db.orders.update_one(by_session(sid), {"$set": update})
     # Claim the email send atomically so the webhook and the success page never both send.
     order = await db.orders.find_one_and_update(
-        {"session_id": sid, "emails_sent": {"$ne": True}}, {"$set": {"emails_sent": True}}, return_document=True)
+        {**by_session(sid), "emails_sent": {"$ne": True}}, {"$set": {"emails_sent": True}}, return_document=True)
     if order:
         await take_stock(order)
         await notify.order_paid(order)
@@ -825,7 +846,7 @@ async def finalize_order(session) -> Optional[dict]:
             await audience.record_buyer(db, order, opted_in)
         except Exception as e:  # noqa: BLE001 — the list must never block an order
             logger.error("Could not add buyer to the list: %s", e)
-    return await db.orders.find_one({"session_id": sid})
+    return await db.orders.find_one(by_session(sid))
 
 
 async def take_stock(order: dict):
@@ -995,7 +1016,7 @@ async def _create_onsite_session(req: CheckoutRequest, line_items: list, order_d
         await db.orders.delete_one({"_id": oid})
         raise HTTPException(status_code=500, detail="Checkout is temporarily unavailable. Please try again in a few minutes.")
     qty = sum(i["qty"] for i in order_doc["items"])
-    await db.orders.update_one({"_id": oid}, {"$set": {"session_id": session.id, "checkout_ui": "elements", "item_count": qty}})
+    await db.orders.update_one({"_id": oid}, {"$set": {"session_id": session.id, "checkout_ui": "elements", "item_count": qty, "return_origin": origin}})
     return {"client_secret": session.client_secret, "session_id": session.id,
             "publishable_key": STRIPE_PUBLISHABLE_KEY, "order_number": order_doc["order_number"]}
 
@@ -1059,7 +1080,44 @@ async def update_checkout_shipping(req: ShippingUpdate):
     except stripe.error.StripeError as e:
         logger.error("Could not update checkout shipping: %s", e)
         return _shipping_error("We couldn't price shipping for that address. Try again.")
+    phone = "".join(c for c in str(req.phone or "") if c.isdigit() or c == "+")[:20] or None
+    await db.orders.update_one({"_id": order["_id"]}, {"$set": {
+        "priced_shipping": {"name": name, "address": clean, "phone": phone},
+        "priced_options": options}})
     return {"type": "object", "value": {"succeeded": True}}
+
+
+@api_router.post("/checkout/express")
+async def express_checkout_session(req: ExpressRequest):
+    """A wallet-only session (Apple Pay / Google Pay) for an address already priced on the page.
+    The wallet sheet never asks for an address, so the USPS price can't drift from it."""
+    order = await db.orders.find_one({"session_id": req.checkout_session_id, "checkout_ui": "elements"})
+    if not order or order.get("payment_status") == "paid" or not order.get("priced_shipping"):
+        raise HTTPException(status_code=400, detail="Enter your shipping address first.")
+    option = next((o for o in order.get("priced_options") or []
+                   if o["shipping_rate_data"]["display_name"] == req.shipping_option), None)
+    if not option:
+        raise HTTPException(status_code=400, detail="Pick a shipping method first.")
+    line_items = [{
+        "price_data": {"currency": "usd", "unit_amount": int(round(i["price"] * 100)),
+                       "product_data": {"name": f"{i['name']} — {i['color']} / {i['size']}"}},
+        "quantity": i["qty"]} for i in order["items"]]
+    origin = safe_origin(order.get("return_origin", ""))
+    try:
+        session = await asyncio.to_thread(
+            stripe.checkout.Session.create,
+            ui_mode="elements", mode="payment", line_items=line_items,
+            shipping_options=[option],
+            return_url=f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+            metadata={"order_id": str(order["_id"]), "order_number": order["order_number"], "wallet": "1"},
+            client_reference_id=order["order_number"],
+            **({"customer_email": req.email.strip()} if req.email and "@" in req.email else {}),
+        )
+    except stripe.error.StripeError as e:
+        logger.error("Express checkout session failed: %s", e)
+        raise HTTPException(status_code=500, detail="Apple Pay and Google Pay are unavailable right now.")
+    await db.orders.update_one({"_id": order["_id"]}, {"$push": {"express_session_ids": session.id}})
+    return {"client_secret": session.client_secret, "session_id": session.id}
 
 
 @api_router.post("/checkout/opt-in")
@@ -1072,7 +1130,7 @@ async def checkout_opt_in(req: CheckoutOptIn):
 
 @api_router.get("/payments/status/{session_id}")
 async def payment_status(session_id: str):
-    order = await db.orders.find_one({"session_id": session_id})
+    order = await db.orders.find_one(by_session(session_id))
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     if order.get("payment_status") != "paid":
@@ -1100,7 +1158,7 @@ async def stripe_webhook(request: Request):
         if obj.get("payment_status") == "paid":
             await finalize_order(obj)
     elif t == "checkout.session.expired":
-        await db.orders.update_one({"session_id": obj["id"]},
+        await db.orders.update_one({"session_id": obj["id"], "payment_status": {"$ne": "paid"}},
                                    {"$set": {"status": "expired", "payment_status": "expired"}})
     return {"status": "ok"}
 

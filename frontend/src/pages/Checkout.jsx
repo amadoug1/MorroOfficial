@@ -72,6 +72,10 @@ export default function Checkout() {
   const [addressHidden, setAddressHidden] = useState(false);
   const actionsRef = useRef(null);
   const addressRef = useRef(null);
+  const stripeRef = useRef(null);
+  const walletRef = useRef(null);
+  const optInRef = useRef(false);
+  const [walletShown, setWalletShown] = useState(false);
   const sessionIdRef = useRef("");
   const lastAddr = useRef("");
   const timer = useRef(null);
@@ -97,6 +101,7 @@ export default function Checkout() {
         }
         sessionIdRef.current = data.session_id;
         const stripe = await loadStripe(data.publishable_key);
+        stripeRef.current = stripe;
         const checkout = stripe.initCheckoutElementsSdk({
           clientSecret: data.client_secret,
           elementsOptions: { appearance: APPEARANCE, fonts: FONTS },
@@ -142,6 +147,7 @@ export default function Checkout() {
       const { data } = await api.post("/checkout/shipping", {
         checkout_session_id: sessionIdRef.current,
         shipping_details: { name: value.name, address: value.address },
+        phone: value.phone || null,
       });
       if (data.type === "error") throw new Error(data.message);
       return data;
@@ -200,6 +206,56 @@ export default function Checkout() {
       setPaying(false);
     }
   };
+
+  const chosenName = session?.shipping?.shippingOption?.displayName || "";
+  useEffect(() => { optInRef.current = optIn; }, [optIn]);
+
+  // Apple Pay / Google Pay: a wallet-only session for the address and USPS price already on the page.
+  useEffect(() => {
+    if (shipState !== "priced" || !chosenName || !stripeRef.current) return;
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const { data } = await api.post("/checkout/express", {
+          checkout_session_id: sessionIdRef.current, shipping_option: chosenName, email: email.trim() || null,
+        });
+        if (cancelled) return;
+        const wallet = stripeRef.current.initCheckoutElementsSdk({
+          clientSecret: data.client_secret, elementsOptions: { appearance: APPEARANCE },
+        });
+        const loaded = await wallet.loadActions();
+        if (cancelled || loaded.type === "error") return;
+        walletRef.current?.destroy();
+        const el = wallet.createExpressCheckoutElement({
+          buttonHeight: 48,
+          buttonTheme: { applePay: "black", googlePay: "black" },
+          buttonType: { applePay: "buy", googlePay: "buy" },
+          paymentMethods: { applePay: "auto", googlePay: "auto", link: "never", amazonPay: "never", paypal: "never", klarna: "never" },
+        });
+        walletRef.current = el;
+        el.on("ready", (e) => {
+          const m = e.availablePaymentMethods;
+          setWalletShown(!!(m && (m.applePay || m.googlePay)));
+        });
+        el.on("confirm", async (e) => {
+          setPayError("");
+          try {
+            await api.post("/checkout/opt-in", { checkout_session_id: sessionIdRef.current, opt_in: optInRef.current });
+          } catch { /* never blocks paying */ }
+          const r = await loaded.actions.confirm({ expressCheckoutConfirmEvent: e });
+          if (r.type === "error") {
+            e.paymentFailed?.({ reason: "fail" });
+            setPayError(r.error?.message || "Payment didn't go through. Try again.");
+          }
+        });
+        el.mount("#morro-express");
+      } catch {
+        setWalletShown(false); // card checkout still works
+      }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shipState, chosenName]);
 
   const options = session?.shippingOptions || [];
   const chosen = session?.shipping?.shippingOption?.id;
@@ -291,6 +347,10 @@ export default function Checkout() {
             </Section>
 
             <Section n="04" title="PAYMENT" testid="checkout-payment">
+              <div style={{ display: walletShown && shipState === "priced" ? "block" : "none" }} data-testid="checkout-wallets">
+                <div id="morro-express" />
+                <p className="t-mono-xs text-center my-[14px]" style={{ color: "var(--muted)" }}>OR PAY BY CARD</p>
+              </div>
               <div id="morro-payment" />
             </Section>
 
