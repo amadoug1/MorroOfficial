@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { BecomingHeadline, DrawRule, EASE, useReducedMotion } from "../components/Star";
+import { BecomingHeadline, DrawRule, Wipe } from "../components/Star";
 import { TypeText } from "../components/Experience";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -13,7 +12,6 @@ const LOOKS = Array.from({ length: 14 }, (_, i) => i + 1).map((n) => ({
 
 export default function Lookbook() {
   usePageTitle("Lookbook");
-  const reduced = useReducedMotion();
   return (
     <div data-testid="lookbook-page">
       <div className="px-[20px] md:px-[40px] pt-[40px] pb-[30px]">
@@ -26,14 +24,7 @@ export default function Lookbook() {
         <DrawRule />
       </div>
       {LOOKS.map((look, i) => (
-        <motion.div
-          key={i}
-          className="mb-[5px]"
-          initial={reduced ? {} : { clipPath: "inset(100% 0 0 0)" }}
-          whileInView={{ clipPath: "inset(0% 0 0 0)" }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 1.1, ease: EASE }}
-        >
+        <Wipe key={i} className="mb-[5px]">
           <Link to={look.link} data-testid={`look-${i + 1}`} data-cursor="VIEW">
             <div className="overflow-hidden" style={{ background: "var(--flatlay)" }}>
               <img src={look.img} srcSet={srcSet(look.img)} sizes="(min-width: 768px) 60vw, 100vw" alt={look.caption} className="w-full block object-cover" style={{ maxHeight: "92vh" }} loading="lazy" />
@@ -42,7 +33,7 @@ export default function Lookbook() {
               <TypeText text={look.caption} />
             </p>
           </Link>
-        </motion.div>
+        </Wipe>
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { motion, useInView } from "framer-motion";
 import { srcSet } from "@/lib/img";
 
 export const EASE = [0.16, 1, 0.3, 1];
@@ -105,6 +105,27 @@ export function FocusImage({ src, alt = "", className = "", style = {}, imgStyle
         transition={{ duration: 1.4, ease: EASE }}
       >
         <img src={src} srcSet={srcSet(src)} sizes="(min-width: 768px) 50vw, 100vw" alt={alt} loading={eager ? "eager" : "lazy"} className="w-full h-full object-cover" style={imgStyle} />
+      </motion.div>
+    </div>
+  );
+}
+
+/* Content wipes into view. The outer box is what gets watched: a box clipped to nothing never
+   counts as "in view" in Chrome, so watching the clipped layer itself would keep it hidden. */
+export function Wipe({ from = "up", duration = 1.1, delay = 0, margin = "-80px", amount, className = "", innerClassName = "", style, children, ...rest }) {
+  const reduced = useReducedMotion();
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, margin, ...(amount ? { amount } : {}) });
+  const hidden = from === "up" ? "inset(100% 0% 0% 0%)" : "inset(0% 100% 0% 0%)";
+  return (
+    <div ref={ref} className={className} style={style} {...rest}>
+      <motion.div
+        className={innerClassName}
+        initial={reduced ? false : { clipPath: hidden }}
+        animate={reduced || inView ? { clipPath: "inset(0% 0% 0% 0%)" } : undefined}
+        transition={{ duration: reduced ? 0 : duration, delay: reduced ? 0 : delay, ease: EASE }}
+      >
+        {children}
       </motion.div>
     </div>
   );

@@ -4,7 +4,7 @@ import { motion, AnimatePresence, useInView } from "framer-motion";
 import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { api, getFresh, useStore } from "../lib/store";
-import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, useReducedMotion } from "../components/Star";
+import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, Wipe } from "../components/Star";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { FIT_NOTES, SHIPPING_SUMMARY, MODELS } from "@/lib/policies";
@@ -178,7 +178,6 @@ export default function ProductPage() {
   const addBtnRef = useRef(null);
   const sizeRef = useRef(null);
   const addBtnInView = useInView(addBtnRef, { amount: 0.5 });
-  const reduced = useReducedMotion();
 
   useEffect(() => {
     setProduct(null);
@@ -267,25 +266,22 @@ export default function ProductPage() {
           <div>
             <div className="hidden md:grid grid-cols-2" style={{ gap: 8 }}>
               {gallery.map((g, i) => (
-                <motion.button
-                  key={i}
-                  className="relative block"
-                  style={{ aspectRatio: "4/5", background: "var(--flatlay)", overflow: "hidden" }}
-                  onClick={() => setViewer(i)}
-                  data-testid={`gallery-img-${i}`}
-                  data-cursor="VIEW"
-                  initial={reduced ? {} : { clipPath: "inset(100% 0 0 0)" }}
-                  whileInView={{ clipPath: "inset(0% 0 0 0)" }}
-                  viewport={{ once: true, margin: "-60px" }}
-                  transition={{ duration: 1, delay: i * 0.08, ease: EASE }}
-                >
-                  <img src={g.src} srcSet={srcSet(g.src)} sizes="(min-width: 768px) 50vw, 100vw" alt={`${product.name} ${i + 1}`} className="w-full h-full object-cover" loading={i < 2 ? "eager" : "lazy"} />
-                  {g.label && (
-                    <span className="t-mono-xs absolute bottom-[10px] left-[10px] px-[8px] py-[4px]" style={{ background: "var(--paper)", color: "var(--ink)" }}>
-                      {g.label}
-                    </span>
-                  )}
-                </motion.button>
+                <Wipe key={i} duration={1} delay={(i % 2) * 0.08} margin="-60px">
+                  <button
+                    className="relative block w-full"
+                    style={{ aspectRatio: "4/5", background: "var(--flatlay)", overflow: "hidden" }}
+                    onClick={() => setViewer(i)}
+                    data-testid={`gallery-img-${i}`}
+                    data-cursor="VIEW"
+                  >
+                    <img src={g.src} srcSet={srcSet(g.src)} sizes="(min-width: 768px) 50vw, 100vw" alt={`${product.name} ${i + 1}`} className="w-full h-full object-cover" loading={i < 2 ? "eager" : "lazy"} />
+                    {g.label && (
+                      <span className="t-mono-xs absolute bottom-[10px] left-[10px] px-[8px] py-[4px]" style={{ background: "var(--paper)", color: "var(--ink)" }}>
+                        {g.label}
+                      </span>
+                    )}
+                  </button>
+                </Wipe>
               ))}
             </div>
             <div className="md:hidden relative" style={{ background: "var(--flatlay)" }}>

@@ -1,24 +1,15 @@
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import { Wordmark } from "./Logo";
-import { Star, EASE, useReducedMotion } from "./Star";
+import { Star, Wipe } from "./Star";
 import { Scramble, LiveClock } from "./Experience";
 import { PatchSignoff } from "./PatchSignoff";
 import { EmailCapture } from "./EmailCapture";
 
 function FooterWordmark() {
-  const reduced = useReducedMotion();
   return (
-    <div className="mb-[40px] overflow-hidden" data-testid="footer-wordmark">
-      <motion.div
-        initial={reduced ? {} : { clipPath: "inset(0 100% 0 0)" }}
-        whileInView={{ clipPath: "inset(0 0% 0 0)" }}
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 1.2, ease: EASE }}
-      >
-        <Wordmark variant="white" plain style={{ width: "100%", height: "auto", display: "block" }} />
-      </motion.div>
-    </div>
+    <Wipe from="left" duration={1.2} margin="0px" amount={0.4} className="mb-[40px] overflow-hidden" data-testid="footer-wordmark">
+      <Wordmark variant="white" plain style={{ width: "100%", height: "auto", display: "block" }} />
+    </Wipe>
   );
 }
 
