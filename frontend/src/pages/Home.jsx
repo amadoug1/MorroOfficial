@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { api } from "../lib/store";
+import { getFresh, useStore } from "../lib/store";
 import { ProductCard } from "../components/ProductCard";
 import { EmailCapture } from "../components/EmailCapture";
 import { SloganTicker } from "../components/SloganTicker";
 import { Hero } from "../components/Hero";
+import { SaleHero } from "../components/Sale";
 import { Movement } from "../components/Movement";
 import { LookbookStrip } from "../components/LookbookStrip";
 import { Star, BecomingHeadline, DrawRule, EASE, useReducedMotion } from "../components/Star";
 import { MonogramField } from "../components/Monogram";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { useStore } from "../lib/store";
 import { CONTENT_DEFAULTS } from "@/studio/Content";
 
 const ROTATING_WORDS = ["BETTER", "BOLDER", "GREATER", "YOURSELF"];
@@ -114,8 +114,8 @@ function SectionLabel({ children, dark = false }) {
 
 export default function Home() {
   usePageTitle();
+  const { settings, sale, saleKey } = useStore();
   const [product, setProduct] = useState(null);
-  const [settings, setSettings] = useState(null);
   const brandRef = useRef(null);
   const reducedMotion = useReducedMotion();
   const reduced = reducedMotion;
@@ -123,11 +123,8 @@ export default function Home() {
   const sleeveY = useTransform(brandProg, [0, 1], [30, -30]);
 
   useEffect(() => {
-    api.get("/products", { params: { collection: "drop-1" } })
-      .then(({ data }) => setProduct(data[0] || null))
-      .catch(() => setProduct(null));
-    api.get("/settings").then(({ data }) => setSettings(data)).catch(() => setSettings({}));
-  }, []);
+    return getFresh("/products", { params: { collection: "drop-1" } }, (data) => setProduct(data[0] || null));
+  }, [saleKey]);
 
   const wild = (settings?.wild_images || []).filter(Boolean);
   // "In the wild" stays hidden until lifestyle photos are added in Studio.
@@ -136,14 +133,14 @@ export default function Home() {
   return (
     <div data-testid="home-page">
       {/* a) HERO */}
-      <Hero product={product} />
+      {sale?.hero ? <SaleHero sale={sale} product={product} /> : <Hero product={product} />}
 
       {/* b) PRODUCT */}
       <section className="px-[20px] md:px-[40px] py-[60px]" data-testid="drop-grid-section">
         <SectionLabel>(01) SHOP</SectionLabel>
         <div className="flex items-baseline justify-between mb-[15px]">
           <h2><BecomingHeadline nowrap style={{ fontSize: 32 }}>AVAILABLE NOW</BecomingHeadline></h2>
-          <span className="t-mono-xs" style={{ color: "var(--muted)" }}>MORRO OFFICIAL</span>
+          <span className="t-mono-xs hidden sm:inline" style={{ color: "var(--muted)" }}>MORRO OFFICIAL</span>
         </div>
         <DrawRule style={{ marginBottom: 30 }} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-[15px] max-w-[840px]">

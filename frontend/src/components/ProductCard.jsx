@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { Star } from "./Star";
 import { srcSet } from "@/lib/img";
+import { Price } from "./Sale";
 
 export function ProductCard({ product, quickAdd = false }) {
   const { addToCart } = useStore();
@@ -20,6 +21,7 @@ export function ProductCard({ product, quickAdd = false }) {
         product_id: product.slug,
         name: product.name,
         price: product.price,
+        compare_at: product.compare_at,
         color: product.colors[0] || "",
         size: s,
         qty: 1,
@@ -49,7 +51,7 @@ export function ProductCard({ product, quickAdd = false }) {
               className="card-wipe absolute inset-0 w-full h-full object-cover"
             />
           )}
-          <span className="badge badge-new absolute top-[10px] left-[10px] z-[1]" data-testid={`badge-new-${product.slug}`}>NEW</span>
+          <span className="badge badge-new absolute top-[10px] left-[10px] z-[1]" data-testid={`badge-new-${product.slug}`}>{product.compare_at ? "SALE" : "NEW"}</span>
           {quickAdd && (
             <div
               className="quick-add-bar absolute bottom-0 left-0 right-0 hidden md:flex items-center justify-between px-[12px]"
@@ -89,11 +91,11 @@ export function ProductCard({ product, quickAdd = false }) {
             ))}
           </div>
         )}
-        <div className="flex justify-between items-baseline" style={{ gap: 10 }}>
+        <div className="flex flex-wrap justify-between items-baseline" style={{ gap: "4px 10px" }}>
           <Link to={`/product/${product.slug}`}>
             <p className="t-mono-sm">{product.name}</p>
           </Link>
-          <p className="t-mono-price">${product.price.toFixed(2)}</p>
+          <Price product={product} />
         </div>
         <p className="t-mono-xs mt-[5px]" style={{ color: "var(--muted)" }}>{(product.colors[0] || "").toUpperCase()}</p>
         {quickAdd && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useStore, api } from "../lib/store";
 import { srcSet } from "@/lib/img";
+import { Price } from "./Sale";
 
 const RECOMMENDED = [
   ["Shop all", "/shop"],
@@ -106,7 +107,7 @@ export function SearchOverlay() {
                     <img src={p.images[0]} srcSet={srcSet(p.images[0])} sizes="(min-width: 768px) 20vw, 50vw" alt={p.name} className="w-full h-full object-cover" loading="lazy" />
                   </div>
                   <p className="t-mono-sm mt-[10px]">{p.name}</p>
-                  <p className="t-mono-price mt-[5px]" style={{ color: "var(--muted)" }}>${p.price.toFixed(2)}</p>
+                  <div className="mt-[5px]"><Price product={p} /></div>
                 </Link>
               ))}
             </div>

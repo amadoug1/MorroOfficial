@@ -34,7 +34,7 @@ export function Stat({ label, value, sub }) {
   return (
     <div className="p-[16px]" style={{ background: "var(--studio)" }}>
       <p className="t-mono-xs" style={{ color: "var(--muted)" }}>{label}</p>
-      <p className="font-display mt-[6px]" style={{ fontSize: 26, lineHeight: 1.1 }}>{value}</p>
+      <p className="font-display mt-[6px]" style={{ fontSize: "clamp(17px, 5vw, 26px)", lineHeight: 1.1, overflowWrap: "anywhere" }}>{value}</p>
       {sub && <p className="t-mono-xs mt-[4px]" style={{ color: "var(--muted)" }}>{sub}</p>}
     </div>
   );

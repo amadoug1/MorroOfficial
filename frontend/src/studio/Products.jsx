@@ -184,7 +184,7 @@ export default function Products({ go }) {
     setList(data);
     setRestock(aud.data.restock || {});
   }, []);
-  useEffect(() => { load().catch(() => setList([])); }, [load]);
+  useEffect(() => { load().catch((e) => setMsg(errText(e, "Couldn't load your products. Refresh and try again."))); }, [load]);
 
   const move = async (i, d) => {
     const next = [...list];

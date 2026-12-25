@@ -540,3 +540,22 @@ html.lenis, html.lenis body { height: auto; }
     border-left-color: inherit; border-right-color: inherit; border-top-color: inherit; border-bottom-color: inherit;
   }
 }
+
+/* Sale */
+.sale-ticker-track { animation: tickerMove 40s linear infinite; }
+.sale-hero-photo { height: 56vw; max-height: 440px; }
+@media (min-width: 768px) { .sale-hero-photo { height: auto; max-height: none; } }
+.sale-chip {
+  min-width: 52px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #fff;
+  background: transparent;
+  color: #fff;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.sale-chip:not(:disabled):hover, .sale-chip:focus-visible { background: #fff; color: #111; }
+.sale-chip:disabled { border: 1px dashed #666; color: #8A8A8A; text-decoration: line-through; }
+@media (prefers-reduced-motion: reduce) { .sale-ticker-track { animation: none; } }

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 import audience
 import notify
+import sales
 import sms
 
 logger = logging.getLogger(__name__)
@@ -377,6 +378,8 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
         if not ids:
             return []
         docs = await db.products.find({"_id": {"$in": [ObjectId(i) for i in ids]}}).to_list(10)
+        sale = (await get_settings_doc()).get("sale")
+        docs = [sales.apply(d, sale) for d in docs]
         order = {v: n for n, v in enumerate(ids)}
         return sorted(docs, key=lambda d: order.get(str(d["_id"]), 99))
 

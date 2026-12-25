@@ -412,7 +412,9 @@ def _product_grid(products: list) -> str:
             f'<img src="{_e(img)}" width="246" alt="{_e(p.get("name"))}" style="display:block;width:100%;height:auto;background:#EDEDEB;border:0">'
             f'<div style="height:10px;line-height:10px">&nbsp;</div>'
             f'<div style="font-family:{SANS};font-size:14px;font-weight:700;color:{INK}">{_e(p.get("name"))}</div>'
-            f'{_label(_money(p.get("price")))}</a></td>')
+            f'{_label(_money(p.get("price")))}'
+            + (f'<s style="font-family:{SANS};font-size:12px;color:#777777">{_money(p["compare_at"])}</s>' if p.get("compare_at") else "")
+            + '</a></td>')
     for i in range(0, len(cells), 2):
         pair = cells[i:i + 2] + ([] if len(cells[i:i + 2]) == 2 else ['<td class="col" width="50%"></td>'])
         rows += f"<tr>{''.join(pair)}</tr>"

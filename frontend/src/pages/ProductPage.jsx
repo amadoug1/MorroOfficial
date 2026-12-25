@@ -3,12 +3,13 @@ import { Link, useParams } from "react-router-dom";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef } from "react";
-import { api, useStore } from "../lib/store";
+import { api, getFresh, useStore } from "../lib/store";
 import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, useReducedMotion } from "../components/Star";
 import { srcSet } from "@/lib/img";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { FIT_NOTES, SHIPPING_SUMMARY, MODELS } from "@/lib/policies";
 import { EmailCapture } from "../components/EmailCapture";
+import { Price, SaleStrip, shortPrice } from "../components/Sale";
 
 function Accordion({ title, children, id, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -151,12 +152,12 @@ function StickyBuyBar({ product, size, onPick, visible }) {
       data-testid="sticky-buy-bar"
     >
       <span className="t-mono-xs" style={{ color: "var(--paper)" }}>
-        {product.name.toUpperCase()} · ${product.price.toFixed(0)}
+        {product.name.toUpperCase()} · {shortPrice(product.price)}
       </span>
       <button
         data-testid="sticky-add-button"
         className="font-display"
-        style={{ background: "var(--paper)", color: "var(--black)", fontWeight: 700, fontSize: 12, textTransform: "uppercase", padding: "10px 20px" }}
+        style={{ background: "var(--paper)", color: "var(--black)", fontWeight: 700, fontSize: 12, textTransform: "uppercase", padding: "10px 16px", whiteSpace: "nowrap", flexShrink: 0 }}
         onClick={onPick}
       >
         {size ? `ADD — ${size}` : "SELECT SIZE"}
@@ -167,7 +168,7 @@ function StickyBuyBar({ product, size, onPick, visible }) {
 
 export default function ProductPage() {
   const { slug } = useParams();
-  const { addToCart } = useStore();
+  const { addToCart, sale, saleKey } = useStore();
   const [product, setProduct] = useState(null);
   const [missing, setMissing] = useState(false);
   const [size, setSize] = useState("");
@@ -188,6 +189,13 @@ export default function ProductPage() {
     window.scrollTo(0, 0);
     api.get(`/products/${slug}`).then(({ data }) => setProduct(data)).catch(() => setMissing(true));
   }, [slug]);
+
+  // A sale started or ended while this page was open: update the price, keep the chosen size.
+  const shownSale = useRef(saleKey);
+  useEffect(() => {
+    if (shownSale.current === saleKey) return undefined;
+    return getFresh(`/products/${slug}`, undefined, (data) => { shownSale.current = saleKey; setProduct(data); });
+  }, [saleKey, slug]);
 
   useEffect(() => {
     setShowSticky(!addBtnInView && !!product);
@@ -232,6 +240,7 @@ export default function ProductPage() {
       product_id: product.slug,
       name: product.name,
       price: product.price,
+      compare_at: product.compare_at,
       color: product.colors[0] || "",
       size,
       qty: 1,
@@ -314,12 +323,19 @@ export default function ProductPage() {
                   {product.name.toUpperCase()}
                 </BecomingHeadline>
               </h1>
-              <p className="mb-[5px]" data-testid="product-price" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 18, fontWeight: 500 }}>
-                ${product.price.toFixed(2)} USD
-              </p>
+              {product.compare_at ? (
+                <div className="flex items-center flex-wrap mb-[8px]" data-testid="product-price" style={{ gap: "6px 16px" }}>
+                  <span className="font-display" style={{ fontSize: 40, lineHeight: 1 }}><span className="sr-only">Sale price </span>{shortPrice(product.price)}</span>
+                  <s className="font-mono" style={{ fontSize: 18, color: "var(--muted)" }}><span className="sr-only">Regular price </span>${product.compare_at.toFixed(2)}</s>
+                  <span className="t-mono-xs" style={{ background: "var(--ink)", color: "#fff", padding: "6px 9px" }}>SAVE {shortPrice(product.compare_at - product.price)}</span>
+                </div>
+              ) : (
+                <Price product={product} suffix=" USD" testid="product-price" className="font-mono mb-[5px] text-[18px] !font-medium" />
+              )}
               <p className="t-mono-sm mb-[30px]" style={{ color: "var(--muted)" }} data-testid="shipping-note">
                 + USPS SHIPPING AT CHECKOUT
               </p>
+              {sale && product.compare_at && <SaleStrip sale={sale} />}
 
               {/* Authenticity note */}
               <button

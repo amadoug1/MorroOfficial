@@ -24,6 +24,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 
 import audience
 import notify
+import sales
 import studio
 import usps
 
@@ -192,6 +193,8 @@ DEFAULT_SETTINGS = {
         "button": "JOIN",
         "image": "/brand/hoodie-02-front.jpg",
     },
+    # The current sale (see sales.py). Set in Studio → Sale.
+    "sale": None,
     # Homepage / about copy and photos. Empty values fall back to the built-in text on the site.
     "content": {},
 }
@@ -601,6 +604,7 @@ def clean_product(p: "ProductCreate") -> dict:
 
 @api_router.get("/products")
 async def list_products(
+    request: Request,
     category: Optional[str] = None,
     collection: Optional[str] = None,
     q: Optional[str] = None,
@@ -614,11 +618,17 @@ async def list_products(
         query["collections"] = collection
     if q:
         query["name"] = {"$regex": q, "$options": "i"}
-    if not include_all:
+    # Studio gets drafts and regular prices; shoppers get what's on the site, at the price they pay.
+    # A signed-out Studio must get an error here: sale prices in its product editor could be saved as regular ones.
+    for_studio = include_all
+    if for_studio and not await admin_from_request(request):
+        raise HTTPException(status_code=401, detail="You've been signed out. Sign in again.")
+    if not for_studio:
         query["hidden"] = {"$ne": True}
     cursor = db.products.find(query).sort([("sort_order", 1), ("created_at", 1)])
     docs = await cursor.to_list(200)
-    return [product_public(d) for d in docs]
+    sale = None if for_studio else (await get_settings_doc()).get("sale")
+    return [product_public(sales.apply(d, sale)) for d in docs]
 
 
 @api_router.get("/products/{slug}")
@@ -626,7 +636,7 @@ async def get_product(slug: str, _open: None = Depends(require_site_open)):
     doc = await db.products.find_one({"slug": slug})
     if not doc:
         raise HTTPException(status_code=404, detail="Product not found")
-    return product_public(doc)
+    return product_public(sales.apply(doc, (await get_settings_doc()).get("sale")))
 
 
 @api_router.post("/products")
@@ -699,6 +709,7 @@ def drop_is_live(doc: dict) -> bool:
 def settings_admin(doc: dict) -> dict:
     s = {k: v for k, v in doc.items() if k not in ("_id", "key")}
     s["drop_live"] = drop_is_live(doc)
+    s["sale"] = sales.admin_view(doc.get("sale"))
     return s
 
 
@@ -708,6 +719,9 @@ async def get_settings(request: Request):
     public = {k: v for k, v in doc.items() if k not in ("_id", "key", "drop_password")}
     public["drop_mode"] = drop_is_live(doc)
     public["access"] = await site_access(request, doc)
+    public["sale"] = None
+    if sales.is_live(doc.get("sale")) and (public["access"] or not public["drop_mode"]):
+        public["sale"] = sales.public_view(doc["sale"], await db.products.find({}).sort("sort_order", 1).to_list(200))
     return public
 
 
@@ -726,6 +740,69 @@ async def update_settings(payload: SettingsUpdate, user: dict = Depends(get_curr
     if update:
         await db.settings.update_one({"key": "site"}, {"$set": update}, upsert=True)
     return settings_admin(await get_settings_doc())
+
+
+# ---------- Sale ----------
+
+async def _sale_summary(sale: Optional[dict]) -> dict:
+    """How the sale is doing: paid orders that got a sale price."""
+    if not sale:
+        return {"orders": 0, "items": 0, "sales": 0}
+    orders = await db.orders.find({"sale_id": sale.get("id"), "payment_status": {"$in": studio.PAID}},
+                                  {"items": 1, "amount": 1, "refunded_amount": 1}).to_list(5000)
+    return {"orders": len(orders),
+            "items": sum(i.get("qty", 1) for o in orders for i in o.get("items", []) if i.get("compare_at")),
+            "sales": round(sum((o.get("amount") or 0) - (o.get("refunded_amount") or 0) for o in orders), 2)}
+
+
+async def _close_outdated_checkouts(sale_id: str):
+    """After the owner ends a sale or raises a price, close checkouts still open at the lower price."""
+    since = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat()  # Stripe closes them at 24
+    orders = await db.orders.find({"sale_id": sale_id, "payment_status": "pending",
+                                   "created_at": {"$gte": since}}).to_list(5000)
+    sale = (await get_settings_doc()).get("sale")
+    now_price = {str(p["_id"]): sales.apply(p, sale)["price"] for p in await db.products.find({}).to_list(200)}
+    for order in orders:
+        if not any(i["price"] < now_price.get(i["product_id"], 0) for i in order.get("items", [])):
+            continue
+        for sid in [*(order.get("express_session_ids") or []), order.get("session_id")]:
+            try:
+                await asyncio.to_thread(stripe.checkout.Session.expire, sid)
+            except stripe.error.InvalidRequestError:
+                pass  # already paid or closed
+            except Exception as e:
+                logger.error("Could not close checkout for %s: %s", order.get("order_number"), e)
+
+
+@api_router.get("/admin/sale")
+async def get_sale(user: dict = Depends(get_current_admin)):
+    sale = (await get_settings_doc()).get("sale")
+    return {"sale": sales.admin_view(sale), "summary": await _sale_summary(sale)}
+
+
+@api_router.put("/admin/sale")
+async def save_sale(req: sales.SaleUpdate, background: BackgroundTasks, user: dict = Depends(get_current_admin)):
+    previous = (await get_settings_doc()).get("sale")
+    try:
+        sale = sales.build(req, await db.products.find({}).to_list(200), previous)
+    except sales.SaleError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    await db.settings.update_one({"key": "site"}, {"$set": {"sale": sale}})
+    if sales.is_live(previous):
+        background.add_task(_close_outdated_checkouts, previous.get("id"))
+    return await get_sale(user)
+
+
+@api_router.post("/admin/sale/end")
+async def end_sale(background: BackgroundTasks, user: dict = Depends(get_current_admin)):
+    sale = (await get_settings_doc()).get("sale")
+    if sales.status(sale) not in ("live", "scheduled"):
+        raise HTTPException(status_code=400, detail="There's no sale to end.")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.settings.update_one({"key": "site"}, {"$set": {
+        "sale.enabled": False, "sale.ended_early_at": now, "sale.updated_at": now}})
+    background.add_task(_close_outdated_checkouts, sale.get("id"))
+    return await get_sale(user)
 
 
 @api_router.post("/drop-mode/unlock")
@@ -891,6 +968,9 @@ def clean_shipping_options(raw) -> list:
 async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_site_open)):
     if not req.items:
         raise HTTPException(status_code=400, detail="Cart is empty")
+    settings_doc = await get_settings_doc()
+    sale = settings_doc.get("sale")
+    until = sales.price_until(sale)
     order_items = []
     line_items = []
     total_cents = 0
@@ -913,11 +993,13 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             raise HTTPException(status_code=400, detail=(
                 f"{prod['name']} in {item.size} is sold out" if left <= 0
                 else f"Only {int(left)} left of {prod['name']} in {item.size}"))
+        prod = sales.apply(prod, sale)
         unit_cents = int(round(prod["price"] * 100))
         total_cents += unit_cents * item.qty
         order_items.append({
             "product_id": str(prod["_id"]), "name": prod["name"], "price": prod["price"],
             "color": item.color, "size": item.size, "qty": item.qty, "image": item.image,
+            **({"compare_at": prod["compare_at"]} if prod.get("compare_at") else {}),
         })
         line_items.append({
             "price_data": {
@@ -927,7 +1009,8 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             },
             "quantity": item.qty,
         })
-    settings_doc = await get_settings_doc()
+    on_sale = any(i.get("compare_at") for i in order_items)
+    until = until if on_sale else None
     ship_choices = clean_shipping_options(settings_doc.get("shipping_options"))
     on_site = req.ui == "elements" and bool(STRIPE_PUBLISHABLE_KEY)
     shipping_fee = None if (ship_choices or on_site) else settings_doc.get("shipping_fee")
@@ -950,6 +1033,7 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
         "items": order_items, "amount": total_cents / 100, "currency": "usd",
         "shipping_fee": order_doc_shipping,
         "status": "initiated", "payment_status": "pending",
+        **({"sale_id": sale.get("id"), "sale_name": sale["name"], "price_until": until} if on_sale else {}),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await db.orders.insert_one(order_doc)
@@ -969,6 +1053,7 @@ async def create_checkout(req: CheckoutRequest, _open: None = Depends(require_si
             phone_number_collection={"enabled": True},
             billing_address_collection="auto",
             custom_text={"submit": {"message": NO_RETURNS_NOTE}},
+            **sales.checkout_expiry(until),
         )
         if ship_choices:
             params["shipping_options"] = [{"shipping_rate_data": {
@@ -1010,6 +1095,7 @@ async def _create_onsite_session(req: CheckoutRequest, line_items: list, order_d
             shipping_address_collection={"allowed_countries": settings_doc.get("ship_countries") or ["US"]},
             permissions={"update_shipping_details": "server_only"},
             phone_number_collection={"enabled": True},
+            **sales.checkout_expiry(order_doc.get("price_until")),
         )
     except stripe.error.StripeError as e:
         logger.error("Stripe error: %s", e)
@@ -1018,7 +1104,9 @@ async def _create_onsite_session(req: CheckoutRequest, line_items: list, order_d
     qty = sum(i["qty"] for i in order_doc["items"])
     await db.orders.update_one({"_id": oid}, {"$set": {"session_id": session.id, "checkout_ui": "elements", "item_count": qty, "return_origin": origin}})
     return {"client_secret": session.client_secret, "session_id": session.id,
-            "publishable_key": STRIPE_PUBLISHABLE_KEY, "order_number": order_doc["order_number"]}
+            "publishable_key": STRIPE_PUBLISHABLE_KEY, "order_number": order_doc["order_number"],
+            "items": [{k: i.get(k) for k in ("product_id", "name", "color", "size", "qty", "image", "price", "compare_at")}
+                      for i in order_doc["items"]]}
 
 
 async def live_shipping_options(dest_zip: str, qty: int) -> list:
@@ -1094,6 +1182,14 @@ async def express_checkout_session(req: ExpressRequest):
     order = await db.orders.find_one({"session_id": req.checkout_session_id, "checkout_ui": "elements"})
     if not order or order.get("payment_status") == "paid" or not order.get("priced_shipping"):
         raise HTTPException(status_code=400, detail="Enter your shipping address first.")
+    # A checkout Stripe has closed can't be reopened through a wallet at its old prices.
+    try:
+        opened = await asyncio.to_thread(stripe.checkout.Session.retrieve, req.checkout_session_id)
+    except stripe.error.StripeError as e:
+        logger.error("Express checkout could not read the session: %s", e)
+        raise HTTPException(status_code=500, detail="Apple Pay and Google Pay are unavailable right now.")
+    if opened.status != "open":
+        raise HTTPException(status_code=400, detail="This checkout has expired. Go back to your bag and try again.")
     option = next((o for o in order.get("priced_options") or []
                    if o["shipping_rate_data"]["display_name"] == req.shipping_option), None)
     if not option:
@@ -1111,6 +1207,7 @@ async def express_checkout_session(req: ExpressRequest):
             return_url=f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
             metadata={"order_id": str(order["_id"]), "order_number": order["order_number"], "wallet": "1"},
             client_reference_id=order["order_number"],
+            **sales.checkout_expiry(order.get("price_until")),
             **({"customer_email": req.email.strip()} if req.email and "@" in req.email else {}),
         )
     except stripe.error.StripeError as e:

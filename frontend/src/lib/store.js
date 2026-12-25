@@ -22,6 +22,21 @@ api.interceptors.request.use((config) => {
 
 const StoreContext = createContext(null);
 
+/** GET that keeps trying after a dropped connection, so prices never get stuck. Returns a cancel function. */
+export function getFresh(url, config, onData, onFail) {
+  let stopped = false;
+  let timer;
+  const go = () => api.get(url, config)
+    .then(({ data }) => { if (!stopped) onData(data); })
+    .catch((e) => {
+      if (stopped) return;
+      onFail?.(e);
+      if (!e.response || e.response.status >= 500) timer = setTimeout(go, 8000);
+    });
+  go();
+  return () => { stopped = true; clearTimeout(timer); };
+}
+
 export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => {
     try {
@@ -46,9 +61,40 @@ export function StoreProvider({ children }) {
   }, [region]);
 
   const refreshSettings = useCallback(
-    () => api.get("/settings").then(({ data }) => setSettings(data)).catch(() => setSettings({})),
+    () => api.get("/settings").then(({ data }) => {
+      // How far this device's clock is from ours, so sale countdowns are right on every phone.
+      if (data.sale) data.sale.offset = Date.parse(data.sale.now) - Date.now();
+      setSettings(data);
+    }).catch(() => setSettings((s) => s || {})), // a dropped connection keeps what's on screen
     []
   );
+
+  // The live sale, or null. Goes away on its own at the end time, without waiting for the next check.
+  const [endedSale, setEndedSale] = useState("");
+  const liveSale = settings?.sale || null;
+  const saleKey = liveSale && endedSale !== liveSale.ends_at + liveSale.rev ? liveSale.rev + liveSale.ends_at : "";
+  const sale = saleKey ? liveSale : null;
+  useEffect(() => {
+    if (!sale) return undefined;
+    const left = Date.parse(sale.ends_at) - Date.now() - (sale.offset || 0);
+    if (left > 86400000) return undefined; // settings are re-read every minute anyway
+    const t = setTimeout(() => { setEndedSale(sale.ends_at + sale.rev); refreshSettings(); }, Math.max(0, left) + 1000);
+    return () => clearTimeout(t);
+  }, [sale, refreshSettings]);
+
+  // Bags are kept in the browser, so bring saved prices up to date on load and when a sale starts or ends.
+  const settingsReady = !!settings;
+  const hasCart = cart.length > 0;
+  useEffect(() => {
+    if (!settingsReady || !hasCart) return undefined;
+    return getFresh("/products", undefined, (data) => {
+      const bySlug = Object.fromEntries(data.map((p) => [p.slug, p]));
+      setCart((prev) => prev.map((l) => {
+        const p = bySlug[l.product_id];
+        return p ? { ...l, price: p.price, compare_at: p.compare_at || null } : l;
+      }));
+    });
+  }, [settingsReady, hasCart, saleKey]);
 
   // Keep every open tab in sync: re-check on load, when the tab regains focus, and every minute,
   // so visitors flip to/from the countdown without reloading when Drop Mode changes.
@@ -84,7 +130,7 @@ export function StoreProvider({ children }) {
       const idx = prev.findIndex((l) => l.product_id === item.product_id && l.size === item.size && l.color === item.color);
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = { ...next[idx], qty: Math.min(10, next[idx].qty + item.qty) };
+        next[idx] = { ...next[idx], price: item.price, compare_at: item.compare_at || null, qty: Math.min(10, next[idx].qty + item.qty) };
         return next;
       }
       return [...prev, item];
@@ -113,11 +159,12 @@ export function StoreProvider({ children }) {
 
   const cartCount = cart.reduce((sum, l) => sum + l.qty, 0);
   const subtotal = cart.reduce((sum, l) => sum + l.price * l.qty, 0);
+  const savings = cart.reduce((sum, l) => sum + (l.compare_at ? l.compare_at - l.price : 0) * l.qty, 0);
 
   return (
     <StoreContext.Provider
       value={{
-        cart, addToCart, updateQty, removeLine, clearCart, cartCount, subtotal,
+        cart, addToCart, updateQty, removeLine, clearCart, cartCount, subtotal, savings, sale, saleKey,
         cartOpen, setCartOpen, menuOpen, setMenuOpen,
         searchOpen, setSearchOpen, regionOpen, setRegionOpen, region, setRegion,
         settings, setSettings, refreshSettings, siteLocked, dropLive, isAdmin, adminPreview, setAdminPreview,

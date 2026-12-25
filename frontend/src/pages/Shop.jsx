@@ -1,26 +1,23 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { api } from "../lib/store";
+import { getFresh, useStore } from "../lib/store";
 import { ProductCard } from "../components/ProductCard";
 import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function Shop() {
   usePageTitle("Shop");
   const [params] = useSearchParams();
+  const { saleKey } = useStore();
   const collection = params.get("collection");
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
     const q = {};
     if (collection) q.collection = collection;
-    api.get("/products", { params: q })
-      .then(({ data }) => setProducts(data))
-      .catch(() => setProducts([]))
-      .finally(() => setLoading(false));
-  }, [collection]);
+    return getFresh("/products", { params: q }, (data) => { setProducts(data); setLoading(false); }, () => setLoading(false));
+  }, [collection, saleKey]);
 
   const title = "SHOP ALL";
   const gridCols =

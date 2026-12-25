@@ -57,10 +57,12 @@ function Section({ n, title, children, testid }) {
 
 export default function Checkout() {
   usePageTitle("Checkout");
-  const { cart, subtotal } = useStore();
+  const { cart, subtotal, saleKey } = useStore();
   const [phase, setPhase] = useState("loading"); // loading | ready | error | empty
   const [error, setError] = useState("");
   const [session, setSession] = useState(null);
+  const [lines, setLines] = useState(null); // what the server is charging for each item
+  const [cheaper, setCheaper] = useState(false); // a sale started after this checkout was opened
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [shipState, setShipState] = useState("idle"); // idle | pricing | priced | error
@@ -100,6 +102,7 @@ export default function Checkout() {
           return;
         }
         sessionIdRef.current = data.session_id;
+        if (data.items) setLines(data.items);
         const stripe = await loadStripe(data.publishable_key);
         stripeRef.current = stripe;
         const checkout = stripe.initCheckoutElementsSdk({
@@ -134,6 +137,14 @@ export default function Checkout() {
     return () => clearTimeout(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!lines || !saleKey) return;
+    api.get("/products").then(({ data }) => {
+      const now = Object.fromEntries(data.map((p) => [p.id, p.price]));
+      setCheaper(lines.some((l) => now[l.product_id] < l.price));
+    }).catch(() => {});
+  }, [lines, saleKey]);
 
   const priceShipping = async (value) => {
     const key = addrKey(value);
@@ -260,6 +271,7 @@ export default function Checkout() {
   const options = session?.shippingOptions || [];
   const chosen = session?.shipping?.shippingOption?.id;
   const total = session?.total;
+  const saved = (lines || cart).reduce((sum, i) => sum + (i.compare_at ? i.compare_at - i.price : 0) * i.qty, 0);
 
   if (phase === "empty") {
     return (
@@ -275,6 +287,12 @@ export default function Checkout() {
       <div className="max-w-[1100px] mx-auto grid md:grid-cols-[minmax(0,1fr)_380px] gap-[48px]">
         <div>
           <h1 className="font-display mb-[32px]" style={{ fontSize: "clamp(28px,4vw,44px)" }}>CHECKOUT</h1>
+          {cheaper && !paying && (
+            <div role="status" data-testid="checkout-cheaper" className="flex flex-wrap items-center justify-between mb-[32px]" style={{ background: "var(--black)", color: "#fff", padding: "16px 18px", gap: 14 }}>
+              <span className="t-mono-xs">THE SALE JUST STARTED. YOUR PRICE IS LOWER NOW.</span>
+              <button type="button" className="t-mono-xs" style={{ background: "#fff", color: "#111", padding: "10px 14px" }} onClick={() => window.location.reload()}>GET THE SALE PRICE</button>
+            </div>
+          )}
           {phase === "error" && (
             <div className="mb-[24px]" data-testid="checkout-error">
               <p className="t-mono-sm mb-[16px]">{error}</p>
@@ -373,14 +391,17 @@ export default function Checkout() {
 
         <aside className="md:sticky md:top-[110px] self-start" style={{ border: "1px solid var(--ink)", padding: 20 }} data-testid="checkout-summary">
           <p className="t-mono-sm mb-[16px]">ORDER SUMMARY</p>
-          {cart.map((i) => (
-            <div key={`${i.product_id}-${i.size}-${i.color}`} className="flex gap-[12px] mb-[14px]">
+          {(lines || cart).map((i) => (
+            <div key={`${i.name}-${i.size}-${i.color}`} className="flex gap-[12px] mb-[14px]">
               <img src={thumb(i.image)} alt="" style={{ width: 64, height: 80, objectFit: "cover", background: "var(--flatlay)" }} />
               <div className="flex-1">
                 <p className="t-mono-xs">{i.name.toUpperCase()}</p>
                 <p className="t-mono-xs" style={{ color: "var(--muted)" }}>{i.color} / {i.size} · QTY {i.qty}</p>
               </div>
-              <p className="t-mono-xs">${(i.price * i.qty).toFixed(2)}</p>
+              <p className="t-mono-xs text-right">
+                {i.compare_at && <s className="block" style={{ color: "var(--muted)" }}><span className="sr-only">Regular price </span>${(i.compare_at * i.qty).toFixed(2)}</s>}
+                ${(i.price * i.qty).toFixed(2)}
+              </p>
             </div>
           ))}
           <div style={{ borderTop: "1px solid var(--hairline)", paddingTop: 12 }} className="flex flex-col gap-[6px]">
@@ -389,6 +410,7 @@ export default function Checkout() {
               <span>SHIPPING</span>
               <span data-testid="checkout-summary-shipping">{shipState === "priced" && total ? money(total.shippingRate.minorUnitsAmount) : "ADD ADDRESS"}</span>
             </div>
+            {saved > 0 && <div className="flex justify-between t-mono-xs" data-testid="checkout-savings"><span>YOU SAVE</span><span>${saved.toFixed(2)}</span></div>}
             <div className="flex justify-between t-mono-sm mt-[6px]" style={{ borderTop: "1px solid var(--ink)", paddingTop: 10 }}>
               <span>TOTAL</span>
               <span data-testid="checkout-summary-total">{total ? money(total.total.minorUnitsAmount) : `$${subtotal.toFixed(2)}`} USD</span>

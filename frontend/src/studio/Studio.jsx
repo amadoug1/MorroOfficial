@@ -5,6 +5,7 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import Overview from "./Overview";
 import Orders from "./Orders";
 import Products from "./Products";
+import Sale from "./Sale";
 import Customers from "./Customers";
 import InnerCircle from "./InnerCircle";
 import Send from "./Send";
@@ -16,6 +17,7 @@ const SECTIONS = [
   ["overview", "OVERVIEW"],
   ["orders", "ORDERS"],
   ["products", "PRODUCTS"],
+  ["sale", "SALE"],
   ["customers", "CUSTOMERS"],
   ["subscribers", "INNER CIRCLE"],
   ["send", "SEND A DROP"],
@@ -112,6 +114,7 @@ export default function Studio() {
         {tab === "overview" && <Overview {...props} />}
         {tab === "orders" && <Orders {...props} />}
         {tab === "products" && <Products {...props} />}
+        {tab === "sale" && <Sale {...props} />}
         {tab === "customers" && <Customers {...props} />}
         {tab === "subscribers" && <InnerCircle {...props} />}
         {tab === "send" && <Send {...props} />}

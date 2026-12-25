@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { useStore } from "../lib/store";
 import { StarPatch, Star } from "./Star";
 import { thumb } from "@/lib/img";
+import { Price } from "./Sale";
 
 function QtyNumber({ value, testid }) {
   return (
@@ -26,7 +27,7 @@ function QtyNumber({ value, testid }) {
 }
 
 export function CartDrawer() {
-  const { cart, cartOpen, setCartOpen, updateQty, removeLine, subtotal, cartCount } = useStore();
+  const { cart, cartOpen, setCartOpen, updateQty, removeLine, subtotal, savings, cartCount } = useStore();
   const navigate = useNavigate();
 
   const checkout = () => {
@@ -87,7 +88,7 @@ export function CartDrawer() {
                   <div className="flex-1 flex flex-col">
                     <div className="flex justify-between gap-[10px]">
                       <p className="t-mono-sm">{line.name}</p>
-                      <p className="t-mono-price">${line.price.toFixed(2)}</p>
+                      <Price product={line} />
                     </div>
                     <p className="t-mono-xs mt-[5px]" style={{ color: "var(--muted)" }}>{line.color} / {line.size}</p>
                     <div className="mt-auto flex items-center justify-between pt-[10px]">
@@ -117,6 +118,12 @@ export function CartDrawer() {
               <span className="t-mono-sm">SUBTOTAL</span>
               <span className="t-mono-price" data-testid="cart-subtotal">${subtotal.toFixed(2)} USD</span>
             </div>
+            {savings > 0 && (
+              <div className="flex justify-between mb-[10px]" data-testid="cart-savings">
+                <span className="t-mono-sm">YOU SAVE</span>
+                <span className="t-mono-price">${savings.toFixed(2)}</span>
+              </div>
+            )}
             <p className="t-mono-xs mb-[6px]" style={{ color: "var(--muted)" }} data-testid="cart-shipping-note">
               SHIPPING CALCULATED AT CHECKOUT · USPS
             </p>
