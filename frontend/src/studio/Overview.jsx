@@ -52,25 +52,25 @@ export default function Overview({ go }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-[10px] mb-[36px]">
         <Stat label="EMAIL LIST" value={d.list?.email ?? 0} sub={`+${d.list?.new_week || 0} this week`} />
         <Stat label="TEXT LIST" value={d.list?.sms ?? 0} sub={d.sms_ready ? `${d.list?.sms_confirmed || 0} confirmed` : "texts not connected yet"} />
-        <button type="button" className="text-left" onClick={() => go("send")}><Stat label="LAST DROP EMAIL"
+        <button type="button" className="text-left flex flex-col [&>div]:flex-1 [&>div]:w-full" onClick={() => go("send")}><Stat label="LAST DROP EMAIL"
           value={d.last_campaign ? (d.last_campaign.results?.emails ?? d.last_campaign.audience_size?.emails ?? 0) : "—"}
           sub={d.last_campaign ? `${d.last_campaign.status} · ${day(d.last_campaign.sent_at || d.last_campaign.created_at)}` : "send your first →"} /></button>
-        <button type="button" className="text-left" onClick={() => go("customers")}><Stat label="CUSTOMERS" value={d.all?.orders ? "VIEW" : "0"} sub="who bought, how much →" /></button>
+        <button type="button" className="text-left flex flex-col [&>div]:flex-1 [&>div]:w-full" onClick={() => go("customers")}><Stat label="CUSTOMERS" value={d.all?.orders ? "VIEW" : "0"} sub="who bought, how much →" /></button>
       </div>
 
       {!d.email_ready && <Notice>EMAIL ISN'T CONNECTED ON THIS SERVER, SO RECEIPTS AND DROP EMAILS WON'T SEND.</Notice>}
 
-      <div className="grid lg:grid-cols-[1.6fr_1fr] gap-[36px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-[36px]">
         <div>
           <p className="t-mono-xs mb-[10px]" style={{ color: "var(--muted)" }}>LATEST ORDERS</p>
           {(d.recent_orders || []).length === 0 && <p className="t-body" style={{ color: "var(--muted)", fontSize: 14 }}>No orders yet. They'll show up here the moment someone buys.</p>}
           {(d.recent_orders || []).map((o) => (
-            <button type="button" key={o.id} className="w-full text-left flex items-center gap-[12px] py-[12px]" style={{ borderTop: "1px solid var(--hairline)" }}
+            <button type="button" key={o.id} className="w-full text-left flex items-center gap-[8px] md:gap-[12px] py-[12px]" style={{ borderTop: "1px solid var(--hairline)" }}
               onClick={() => go("orders", { order: o.id })}>
-              <span className="t-mono-sm w-[78px] shrink-0">{o.order_number}</span>
+              <span className="t-mono-sm w-[64px] md:w-[78px] shrink-0">{o.order_number}</span>
               <span className="t-mono-xs flex-1 min-w-0 truncate">{o.customer_name || o.customer_email}</span>
               {o.fulfillment_status === "shipped" ? <Pill>SHIPPED</Pill> : o.payment_status === "paid" ? <Pill dark>TO SHIP</Pill> : <Pill>{o.payment_status.replace("_", " ").toUpperCase()}</Pill>}
-              <span className="t-mono-sm w-[78px] text-right shrink-0">{money(o.amount)}</span>
+              <span className="t-mono-sm w-[64px] md:w-[78px] text-right shrink-0">{money(o.amount)}</span>
             </button>
           ))}
         </div>

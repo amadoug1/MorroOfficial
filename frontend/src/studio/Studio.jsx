@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useStore, ADMIN_TOKEN_KEY } from "@/lib/store";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -43,7 +43,10 @@ export default function Studio() {
   // Lets one screen open another with something prefilled (e.g. "email the restock list").
   const [handoff, setHandoff] = useState(null);
 
+  const [visit, setVisit] = useState(0); // tapping a tab always starts that screen fresh
+
   const setTab = useCallback((t, data = null) => {
+    setVisit((n) => n + 1);
     setHandoff(data);
     setTabState(t);
     const url = new URL(window.location.href);
@@ -69,6 +72,15 @@ export default function Studio() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Phones: the tabs scroll sideways, so bring the open one into view.
+  const tabs = useRef(null);
+  const ready = !!auth && !!settings;
+  useEffect(() => {
+    const strip = tabs.current;
+    const on = strip?.querySelector('[aria-current="page"]');
+    if (on) strip.scrollTo({ left: on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [tab, ready]);
+
   const logout = async () => {
     await api.post("/auth/logout").catch(() => {});
     localStorage.removeItem(ADMIN_TOKEN_KEY);
@@ -85,16 +97,16 @@ export default function Studio() {
     <div className="md:flex" data-testid="admin-page" style={{ minHeight: "80vh" }}>
       <nav aria-label="Studio" className="md:w-[210px] md:shrink-0 md:sticky md:top-[70px] md:self-start md:h-[calc(100vh-70px)] md:overflow-y-auto"
         style={{ borderRight: "1px solid var(--hairline)" }}>
-        <div className="px-[20px] md:px-[24px] pt-[22px] md:pt-[34px] pb-[10px] flex md:block items-baseline justify-between">
-          <p className="t-mono-sm" style={{ letterSpacing: ".22em", fontWeight: 500 }}>MORRO OFFICIAL</p>
-          <p className="t-mono-xs md:mt-[4px]" style={{ color: "var(--muted)" }}>{auth.email}</p>
+        <div className="px-[20px] md:px-[24px] pt-[22px] md:pt-[34px] pb-[10px] flex md:block items-baseline justify-between gap-[14px]">
+          <p className="t-mono-sm shrink-0" style={{ letterSpacing: ".22em", fontWeight: 500 }}>MORRO OFFICIAL</p>
+          <p className="t-mono-xs md:mt-[4px] min-w-0 truncate" style={{ color: "var(--muted)" }}>{auth.email}</p>
         </div>
-        <div className="flex md:flex-col gap-x-[18px] overflow-x-auto px-[20px] md:px-[24px] pb-[12px] md:pb-[24px] md:pt-[14px] border-b md:border-b-0"
+        <div ref={tabs} className="studio-tabs flex md:flex-col gap-x-[18px] overflow-x-auto px-[20px] md:px-[24px] pb-[4px] md:pb-[24px] md:pt-[14px] border-b md:border-b-0"
           style={{ scrollbarWidth: "none", borderColor: "var(--hairline)" }}>
           {SECTIONS.map(([k, label]) => (
             <button key={k} type="button" data-testid={`admin-tab-${k}`} onClick={() => setTab(k)}
               aria-current={tab === k ? "page" : undefined}
-              className="t-mono-sm text-left whitespace-nowrap py-[8px] md:py-[9px] flex items-center gap-[8px]"
+              className="t-mono-sm text-left whitespace-nowrap shrink-0 py-[14px] md:py-[9px] flex items-center gap-[8px]"
               style={{
                 color: tab === k ? "var(--ink)" : "var(--muted)",
                 borderLeft: "2px solid", borderLeftColor: tab === k ? "var(--ink)" : "transparent",
@@ -105,15 +117,15 @@ export default function Studio() {
             </button>
           ))}
           <div className="hidden md:block my-[14px]" style={{ borderTop: "1px solid var(--hairline)" }} />
-          <a href="/" target="_blank" rel="noreferrer" className="t-mono-sm whitespace-nowrap py-[8px] md:py-[9px]" style={{ color: "var(--muted)" }}>VIEW SITE ↗</a>
-          <button type="button" data-testid="admin-logout" className="t-mono-sm text-left whitespace-nowrap py-[8px] md:py-[9px]" style={{ color: "var(--muted)" }} onClick={logout}>SIGN OUT</button>
+          <a href="/" target="_blank" rel="noreferrer" className="t-mono-sm whitespace-nowrap shrink-0 py-[14px] md:py-[9px]" style={{ color: "var(--muted)" }}>VIEW SITE ↗</a>
+          <button type="button" data-testid="admin-logout" className="t-mono-sm text-left whitespace-nowrap shrink-0 py-[14px] md:py-[9px]" style={{ color: "var(--muted)" }} onClick={logout}>SIGN OUT</button>
         </div>
       </nav>
 
       <main className="flex-1 min-w-0 px-[20px] md:px-[44px] pt-[28px] md:pt-[34px] pb-[100px]">
         {tab === "overview" && <Overview {...props} />}
-        {tab === "orders" && <Orders {...props} />}
-        {tab === "products" && <Products {...props} />}
+        {tab === "orders" && <Orders key={visit} {...props} />}
+        {tab === "products" && <Products key={visit} {...props} />}
         {tab === "sale" && <Sale {...props} />}
         {tab === "customers" && <Customers {...props} />}
         {tab === "subscribers" && <InnerCircle {...props} />}

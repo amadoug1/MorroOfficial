@@ -116,7 +116,7 @@ body {
   cursor: pointer;
   transition: opacity 200ms ease;
 }
-.btn-primary:hover { opacity: 0.85; }
+.btn-primary:active { opacity: 0.75; }
 .btn-primary:disabled { cursor: default; }
 
 .btn-secondary {
@@ -137,7 +137,8 @@ body {
   cursor: pointer;
   transition: opacity 200ms ease;
 }
-.btn-secondary:hover { opacity: 0.7; }
+@media (hover: hover) { .btn-secondary:hover { opacity: 0.7; } }
+.btn-secondary:active { opacity: 0.6; }
 
 .btn-disabled {
   display: inline-flex;
@@ -175,7 +176,8 @@ body {
   cursor: pointer;
   transition: opacity 200ms ease;
 }
-.btn-outline-white:hover { opacity: 0.7; }
+@media (hover: hover) { .btn-outline-white:hover { opacity: 0.7; } }
+.btn-outline-white:active { opacity: 0.6; }
 
 /* Size chips */
 .size-chip {
@@ -213,14 +215,16 @@ body {
 .size-chip.selected::before {
   transform: scaleX(1);
 }
-.size-chip:not(.selected):not(.soldout):hover::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 6px;
-  height: 1px;
-  background: var(--ink);
+@media (hover: hover) {
+  .size-chip:not(.selected):not(.soldout):hover::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    height: 1px;
+    background: var(--ink);
+  }
 }
 .size-chip.soldout {
   border: 1px dashed #8A8A8A;
@@ -229,6 +233,7 @@ body {
   cursor: default;
   background: var(--paper);
 }
+.size-chip.soldout.selected { color: var(--paper); border-style: solid; }
 
 /* Badges */
 .badge {
@@ -246,9 +251,12 @@ body {
 
 /* Wordmark sizes */
 .wordmark-img {
-  height: 22px;
-  width: auto;
+  width: 175px;
+  height: auto;
   display: block;
+}
+@media (max-width: 767px) {
+  .wordmark-img { width: 33vw; max-width: 160px; }
 }
 .wordmark-mark {
   height: 30px;
@@ -272,19 +280,33 @@ html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: hidden; }
 
 /* Drawer transitions */
-.drawer-left {
-  transform: translateX(-100%);
-  transition: transform 300ms ease-in-out;
+/* Closed panels are also hidden, so they can't be tabbed to or widen the page. */
+.drawer-left,
+.drawer-right,
+.drawer-top {
+  visibility: hidden;
+  transition: transform 300ms ease-in-out, visibility 0s linear 300ms;
 }
-.drawer-left.open {
-  transform: translateX(0);
+.drawer-left { transform: translateX(-100%); }
+.drawer-right { transform: translateX(100%); }
+.drawer-top { transform: translateY(-100%); }
+.drawer-left.open,
+.drawer-right.open,
+.drawer-top.open {
+  visibility: visible;
+  transform: none;
+  transition: transform 300ms ease-in-out, visibility 0s;
 }
-.drawer-right {
-  transform: translateX(100%);
-  transition: transform 300ms ease-in-out;
-}
-.drawer-right.open {
-  transform: translateX(0);
+.drawer-left, .drawer-right { padding-bottom: env(safe-area-inset-bottom); }
+.drawer-left { padding-left: env(safe-area-inset-left); }
+.drawer-right { padding-right: env(safe-area-inset-right); }
+.drawer-top {
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .overlay-fade {
@@ -309,8 +331,8 @@ html.lenis, html.lenis body { height: auto; }
   to { transform: translateX(-50%); }
 }
 
-/* B2: primary button star hover */
-.btn-primary .btn-star {
+/* B2: button star, slides in on hover (mouse only) */
+.btn-star {
   display: inline-flex;
   margin-right: 0;
   width: 0;
@@ -319,18 +341,21 @@ html.lenis, html.lenis body { height: auto; }
   transform: rotate(-90deg) scale(0.4);
   transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 450ms cubic-bezier(0.16, 1, 0.3, 1), width 450ms cubic-bezier(0.16, 1, 0.3, 1), margin-right 450ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.btn-primary:hover {
-  background: var(--black);
-  opacity: 1;
-}
-.btn-primary:hover .btn-star {
-  width: 16px;
-  margin-right: 10px;
-  opacity: 1;
-  transform: rotate(0) scale(1);
+@media (hover: hover) {
+  .btn-primary:hover {
+    background: var(--black);
+    opacity: 1;
+  }
+  .btn-primary:hover .btn-star,
+  .btn-outline-white:hover .btn-star {
+    width: 16px;
+    margin-right: 10px;
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn-primary .btn-star { display: none; }
+  .btn-star { display: none; }
 }
 
 /* Lock shake on teaser hover */
@@ -467,22 +492,29 @@ html.lenis, html.lenis body { height: auto; }
   clip-path: inset(100% 0 0 0);
   transition: clip-path 500ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.group:hover .card-wipe {
-  clip-path: inset(0 0 0 0);
-  transform: scale(1.03);
+@media (hover: hover) {
+  .group:hover .card-wipe {
+    clip-path: inset(0 0 0 0);
+    transform: scale(1.03);
+  }
 }
+/* Sizes slide up on hover with a mouse; anything touched gets buttons under the photo. */
 .quick-add-bar {
+  display: none;
   transform: translateY(100%);
   transition: transform 350ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .group:hover .quick-add-bar {
   transform: translateY(0);
 }
+@media (min-width: 768px) and (hover: hover) {
+  .quick-add-bar { display: flex; }
+  .quick-add-tap { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .film-grain, .scroll-cue-line::after, .scanline { animation: none !important; }
   .card-wipe, .quick-add-bar { transition: none !important; }
-  .group:hover .card-wipe { clip-path: inset(0 0 0 0); }
 }
 
 /* === Circle M monogram === */
@@ -541,6 +573,16 @@ html.lenis, html.lenis body { height: auto; }
   }
 }
 
+.hero-photo { height: clamp(360px, 62vh, 780px); }
+@media (min-width: 768px) {
+  .hero-photo { height: auto; min-height: clamp(480px, 78vh, 780px); position: relative; }
+  .hero-photo img { position: absolute; inset: 0; }
+}
+.look-photo { max-height: 92vh; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .look-photo { max-height: none; width: min(100%, 560px); margin: 0 auto; }
+}
+
 /* Sale */
 .sale-ticker-track { animation: tickerMove 40s linear infinite; }
 .sale-hero-photo { height: 56vw; max-height: 440px; }
@@ -556,6 +598,110 @@ html.lenis, html.lenis body { height: auto; }
   font-size: 13px;
   transition: background-color 150ms ease, color 150ms ease;
 }
-.sale-chip:not(:disabled):hover, .sale-chip:focus-visible { background: #fff; color: #111; }
+.sale-chip:focus-visible, .sale-chip:not(:disabled):active { background: #fff; color: #111; }
+@media (hover: hover) { .sale-chip:not(:disabled):hover { background: #fff; color: #111; } }
+@media (max-width: 359px) { .sale-chip { min-width: 48px; } }
 .sale-chip:disabled { border: 1px dashed #666; color: #8A8A8A; text-decoration: line-through; }
 @media (prefers-reduced-motion: reduce) { .sale-ticker-track { animation: none; } }
+
+/* === Phones === */
+
+/* Nothing may push the page sideways. `clip` keeps sticky columns working, unlike `hidden`. */
+.App {
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Page held still behind an open drawer, popup or photo */
+html.scroll-locked,
+html.scroll-locked body { overflow: hidden; }
+.overlay-fade.open { touch-action: none; }
+
+/* Small text links keep their look but get a finger-sized area to tap. */
+.tap { position: relative; }
+.tap.absolute { position: absolute; }
+@media (pointer: coarse) {
+  .tap::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* iPhones zoom the whole page in when a field's text is under 16px. */
+@media (max-width: 767px), (pointer: coarse) {
+  :is(input, textarea, select):is(.t-mono-xs, .t-mono-sm, .t-body) {
+    font-size: 16px !important;
+    letter-spacing: 0.02em;
+  }
+  :is(input, textarea):is(.t-mono-xs, .t-mono-sm, .t-body)::placeholder {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  input[type='checkbox'] { width: 20px !important; height: 20px !important; flex-shrink: 0; }
+}
+input[type='datetime-local'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  text-align: left;
+}
+input[type='datetime-local']::-webkit-date-and-time-value { text-align: left; }
+
+/* Full-screen blended grain is too faint to see on a phone and slows its scrolling. */
+@media (pointer: coarse) {
+  .film-grain { display: none; }
+  .monogram-field { animation: none !important; }
+}
+
+.viewer-photo { max-width: 90vw; max-height: 88vh; }
+@media (max-width: 767px) { .viewer-photo { max-width: 100vw; max-height: 100vh; max-height: 100dvh; } }
+
+/* Studio tabs scroll sideways on a phone; the faded edge shows there are more. */
+@media (max-width: 767px) {
+  .studio-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+  .studio-tabs::after { content: ''; flex: 0 0 26px; }
+}
+
+.sheet-max { max-height: 92vh; max-height: 92dvh; overscroll-behavior: contain; }
+
+.join-headline { font-size: clamp(28px, 10vw, 40px); line-height: 0.95; }
+@media (min-width: 768px) {
+  .join-headline { font-size: clamp(40px, 5.4vw, 80px); white-space: nowrap; }
+}
+
+/* Room for the phone buy bar on product pages (--buy-bar is set there). */
+.footer-pad { padding-bottom: calc(30px + var(--buy-bar, 0px) + env(safe-area-inset-bottom)); }
+
+/* Phone turned sideways: the signup popup drops its photo so the form fits. */
+@media (max-height: 500px) {
+  .ic-photo { display: none !important; }
+  .ic-sheet { grid-template-columns: minmax(0, 1fr) !important; max-width: 520px; }
+  .ic-sheet > div { padding-top: 16px !important; padding-bottom: 16px !important; }
+  .ic-sheet > div > :first-child { margin-bottom: 12px !important; }
+}
+
+/* Phone turned sideways: the bag scrolls as one piece, with checkout always in reach. */
+@media (max-height: 480px) {
+  [data-testid="cart-drawer"] { overflow-y: auto; }
+  .cart-body { flex: none; overflow: visible; }
+  .cart-foot { position: sticky; bottom: 0; background: #fff; padding-top: 10px; padding-bottom: 10px; }
+  .cart-foot [data-testid="cart-shipping-note"],
+  .cart-foot [data-testid="cart-savings"] { display: none; }
+  .cart-foot [data-testid="cart-no-returns"] { margin-bottom: 10px; }
+}
+
+/* The countdown is black to every edge, notch included. */
+.drop-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-left: calc(-1 * env(safe-area-inset-left));
+  margin-right: calc(-1 * env(safe-area-inset-right));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}

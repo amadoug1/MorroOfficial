@@ -10,9 +10,13 @@ export function AnnouncementBar() {
     <div
       data-testid="announcement-bar"
       className="t-mono-sm text-center text-white"
-      style={{ background: "var(--black)", height: 36, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 15px" }}
+      style={{
+        background: "var(--black)", minHeight: 36, display: "flex", alignItems: "center", justifyContent: "center", padding: "6px 12px", lineHeight: 1.4,
+        // Shrinks a little so a longer message still fits on one line on a phone.
+        fontSize: `clamp(9px, calc((100vw - 26px) / ${(text.length * 0.71).toFixed(1)}), 11px)`,
+      }}
     >
-      <Link to="/shop" data-testid="announcement-link" className="text-white no-underline">{text}</Link>
+      <Link to="/shop" data-testid="announcement-link" className="tap text-white no-underline" style={{ textWrap: "balance" }}>{text}</Link>
     </div>
   );
 }

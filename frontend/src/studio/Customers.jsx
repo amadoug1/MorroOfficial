@@ -34,10 +34,10 @@ export default function Customers({ go }) {
 
   return (
     <div data-testid="studio-customers">
-      <Title action={data?.items?.length ? <button type="button" className="t-mono-xs" style={{ textDecoration: "underline" }} onClick={() => downloadCsv(data.items)}>EXPORT CSV</button> : null}>
+      <Title action={data?.items?.length ? <button type="button" className="tap t-mono-xs shrink-0" style={{ textDecoration: "underline" }} onClick={() => downloadCsv(data.items)}>EXPORT CSV</button> : null}>
         CUSTOMERS
       </Title>
-      <div className="grid grid-cols-3 gap-[10px] mb-[24px]">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-[10px] mb-[24px] [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
         <Stat label="CUSTOMERS" value={data?.total ?? "—"} />
         <Stat label="CAME BACK FOR MORE" value={data?.repeat ?? "—"} sub="2+ orders" />
         <Stat label="TOTAL SPENT" value={data ? money(data.spent) : "—"} />
@@ -47,7 +47,7 @@ export default function Customers({ go }) {
       {data && data.items.length === 0 && <Empty title={q ? "NO MATCHES" : "NO CUSTOMERS YET"}>{q ? "" : "Everyone who buys shows up here with their orders and how much they've spent."}</Empty>}
       {data?.items.map((c) => (
         <div key={c.email} style={{ borderTop: "1px solid var(--hairline)" }}>
-          <button type="button" className="w-full text-left py-[13px] grid grid-cols-[1fr_auto] md:grid-cols-[1.4fr_80px_100px_110px_auto] items-center gap-[12px]" onClick={() => toggle(c)}>
+          <button type="button" className="w-full text-left py-[13px] grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1.4fr_80px_100px_110px_auto] items-center gap-[12px]" onClick={() => toggle(c)}>
             <span className="min-w-0">
               <span className="t-mono-sm block truncate">{c.name || c.email}</span>
               <span className="t-mono-xs block truncate" style={{ color: "var(--muted)" }}>{c.email}{c.place ? ` · ${c.place}` : ""}</span>
@@ -55,7 +55,7 @@ export default function Customers({ go }) {
             <span className="t-mono-xs hidden md:block">{c.orders} ORDER{c.orders === 1 ? "" : "S"}</span>
             <span className="t-mono-sm hidden md:block">{money(c.spent)}</span>
             <span className="t-mono-xs hidden md:block" style={{ color: "var(--muted)" }}>{day(c.last)}</span>
-            <span className="flex gap-[6px] justify-end">
+            <span className="flex flex-wrap items-center gap-[6px] justify-end">
               <span className="md:hidden t-mono-xs">{money(c.spent)}</span>
               {c.orders > 1 && <Pill dark>REPEAT</Pill>}
               {c.email_list && <Pill>ON LIST</Pill>}
@@ -67,12 +67,12 @@ export default function Customers({ go }) {
                 {[c.phone, `FIRST ORDER ${day(c.first)}`, c.email_list ? "GETS DROP EMAILS" : "NOT ON THE EMAIL LIST", c.texts ? "GETS TEXTS" : ""].filter(Boolean).join(" · ")}
               </p>
               {orders.map((o) => (
-                <button type="button" key={o.id} className="flex gap-[14px] py-[6px] t-mono-xs" onClick={() => go("orders", { order: o.id })}>
+                <button type="button" key={o.id} className="flex gap-[14px] py-[13px] md:py-[6px] t-mono-xs" onClick={() => go("orders", { order: o.id })}>
                   <span style={{ textDecoration: "underline" }}>{o.order_number}</span><span>{day(o.paid_at)}</span><span>{money(o.amount)}</span>
                   <span style={{ color: "var(--muted)" }}>{o.fulfillment_status === "shipped" ? "SHIPPED" : "TO SHIP"}</span>
                 </button>
               ))}
-              <a href={`mailto:${c.email}`} className="t-mono-xs mt-[6px] inline-block" style={{ textDecoration: "underline" }}>EMAIL {(c.name || "").split(" ")[0].toUpperCase() || "THEM"}</a>
+              <a href={`mailto:${c.email}`} className="tap t-mono-xs mt-[6px] inline-block" style={{ textDecoration: "underline" }}>EMAIL {(c.name || "").split(" ")[0].toUpperCase() || "THEM"}</a>
             </div>
           )}
         </div>

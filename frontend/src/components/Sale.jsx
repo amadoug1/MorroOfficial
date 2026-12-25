@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useStore } from "../lib/store";
 import { srcSet } from "@/lib/img";
-import { Star, EASE, useReducedMotion } from "./Star";
+import { Star, fitSize, EASE, useReducedMotion } from "./Star";
 
 const NY = { timeZone: "America/New_York" };
 
@@ -105,7 +105,7 @@ export function SaleBar({ sale }) {
       className="t-mono-sm flex items-center justify-center text-white no-underline"
       style={{ background: "var(--black)", height: 36, gap: 10, padding: "0 12px", whiteSpace: "nowrap" }}>
       <Star size={12} spinning spinDuration={6} />
-      <span className="overflow-hidden text-ellipsis">{sale.name.toUpperCase()}</span>
+      <span className="overflow-hidden text-ellipsis min-w-0">{sale.name.toUpperCase()}</span>
       <span>{headline(sale)}</span>
       {sale.same_price && <s className="hidden sm:inline" style={{ color: "var(--muted-dark)" }}>{shortPrice(sale.product.compare_at)}</s>}
       {sale.countdown
@@ -194,6 +194,9 @@ export function SaleHero({ sale, product }) {
   const fit = Math.max(0.5, Math.min(1, 10 / sale.name.length));
   const big = Math.min(1, 3.4 / shortPrice(p.price).length); // "$64.50" has to fit a phone too
   const priceSize = (min, vw, max) => `clamp(${Math.round(min * big)}px, ${(vw * big).toFixed(2)}vw, ${Math.round(max * big)}px)`;
+  const title = `clamp(${Math.round(44 * Math.max(fit, 0.7))}px, ${(7 * fit).toFixed(2)}vw, ${Math.round(104 * fit)}px)`;
+  // Short names stay on one line on a phone.
+  const titleSize = sale.name.length <= 12 ? `min(${title}, calc((100vw - 40px) / ${(sale.name.length * 0.75).toFixed(2)}))` : fitSize(sale.name, title);
   const rise = (delay) => ({
     initial: reduced ? false : { y: 24, opacity: 0 }, animate: { y: 0, opacity: 1 },
     transition: reduced ? { duration: 0 } : { duration: 0.7, delay, ease: EASE },
@@ -209,7 +212,7 @@ export function SaleHero({ sale, product }) {
           <div className="relative">
             <motion.p {...rise(0.05)} className="t-mono-sm mb-[14px]" style={{ color: "#BDBDBD" }}>[ {dateRange(sale)} ]</motion.p>
             <motion.h1 data-testid="sale-hero-title" className="font-display"
-              style={{ fontSize: `clamp(${Math.round(44 * Math.max(fit, 0.7))}px, ${(7 * fit).toFixed(2)}vw, ${Math.round(104 * fit)}px)`, lineHeight: 0.95, overflowWrap: "anywhere" }}
+              style={{ fontSize: titleSize, lineHeight: 0.95, overflowWrap: "anywhere" }}
               initial={reduced ? false : { fontStretch: "62%", fontWeight: 300, opacity: 0 }}
               animate={{ fontStretch: "125%", fontWeight: 800, opacity: 1 }} transition={{ duration: 1.1, ease: EASE }}>
               {sale.name}

@@ -6,6 +6,9 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import { thumb } from "@/lib/img";
 import { Star } from "../components/Star";
 
+// iPhones zoom in on fields with text under 16px.
+const PHONE = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+
 const APPEARANCE = {
   theme: "flat",
   variables: {
@@ -20,7 +23,7 @@ const APPEARANCE = {
     spacingUnit: "4px",
   },
   rules: {
-    ".Input": { border: "1px solid #111111", boxShadow: "none", padding: "12px" },
+    ".Input": { border: "1px solid #111111", boxShadow: "none", padding: "12px", ...(PHONE ? { fontSize: "16px" } : {}) },
     ".Input:focus": { border: "1px solid #111111", boxShadow: "0 0 0 1px #111111" },
     ".Label": { fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.08em", color: "#555555" },
     ".Tab": { border: "1px solid #111111", boxShadow: "none" },
@@ -35,7 +38,7 @@ const APPEARANCE = {
 const FONTS = [{ cssSrc: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" }];
 
 const money = (minor) => `$${(minor / 100).toFixed(2)}`;
-const addrKey = (v) => JSON.stringify([v?.name, v?.address]);
+const addrKey = (v) => JSON.stringify([v?.name, v?.address, v?.phone]);
 
 function days(est) {
   const lo = est?.minimum?.value;
@@ -55,15 +58,25 @@ function Section({ n, title, children, testid }) {
   );
 }
 
+/** Starts checkout over when the bag changes, so the total is always for what's in the bag. */
 export default function Checkout() {
   usePageTitle("Checkout");
-  const { cart, subtotal, saleKey } = useStore();
+  const { cart, cartOpen } = useStore();
+  const bag = cart.map((l) => [l.product_id, l.size, l.color, l.qty].join("|")).join(",");
+  const [priced, setPriced] = useState(bag);
+  const contact = useState("");
+  useEffect(() => { if (!cartOpen) setPriced(bag); }, [bag, cartOpen]);
+  return <CheckoutForm key={priced} contact={contact} />;
+}
+
+function CheckoutForm({ contact }) {
+  const { cart, subtotal, saleKey, setCartOpen } = useStore();
   const [phase, setPhase] = useState("loading"); // loading | ready | error | empty
   const [error, setError] = useState("");
   const [session, setSession] = useState(null);
   const [lines, setLines] = useState(null); // what the server is charging for each item
   const [cheaper, setCheaper] = useState(false); // a sale started after this checkout was opened
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = contact;
   const [emailError, setEmailError] = useState("");
   const [shipState, setShipState] = useState("idle"); // idle | pricing | priced | error
   const [shipError, setShipError] = useState("");
@@ -82,13 +95,18 @@ export default function Checkout() {
   const lastAddr = useRef("");
   const timer = useRef(null);
   const started = useRef(false);
+  const alive = useRef(false);
+  const pricing = useRef(0); // only the newest shipping price counts
+  const payingRef = useRef(false);
 
   useEffect(() => {
-    if (started.current) return;
+    alive.current = true;
+    const leave = () => { alive.current = false; clearTimeout(timer.current); };
+    if (started.current) return leave;
     started.current = true;
     if (!cart.length) {
       setPhase("empty");
-      return;
+      return leave;
     }
     let addressEl;
     let paymentEl;
@@ -97,6 +115,7 @@ export default function Checkout() {
         const { data } = await api.post("/checkout", {
           items: cart, origin_url: window.location.origin, ui: "elements",
         });
+        if (!alive.current) return;
         if (!data.client_secret) {
           window.location.href = data.checkout_url; // on-site checkout is switched off
           return;
@@ -104,6 +123,7 @@ export default function Checkout() {
         sessionIdRef.current = data.session_id;
         if (data.items) setLines(data.items);
         const stripe = await loadStripe(data.publishable_key);
+        if (!alive.current) return;
         stripeRef.current = stripe;
         const checkout = stripe.initCheckoutElementsSdk({
           clientSecret: data.client_secret,
@@ -111,6 +131,7 @@ export default function Checkout() {
         });
         checkout.on("change", (s) => setSession(s));
         const loaded = await checkout.loadActions();
+        if (!alive.current) return;
         if (loaded.type === "error") throw new Error(loaded.error.message);
         actionsRef.current = loaded.actions;
         setSession(loaded.actions.getSession());
@@ -119,9 +140,15 @@ export default function Checkout() {
         addressEl.mount("#morro-ship-address");
         addressRef.current = addressEl;
         addressEl.on("change", (e) => {
+          if (payingRef.current) return;
+          if (e.complete && addrKey(e.value) === lastAddr.current) return;
+          // The address on the page changed, so the old one can't be paid for any more.
           clearTimeout(timer.current);
-          if (!e.complete) return;
-          timer.current = setTimeout(() => priceShipping(e.value), 500);
+          pricing.current += 1;
+          lastAddr.current = "";
+          setShipTo(null);
+          setShipState(e.complete ? "pricing" : "idle");
+          if (e.complete) timer.current = setTimeout(() => priceShipping(e.value), 500);
         });
         paymentEl = checkout.createPaymentElement({
           layout: "accordion",
@@ -130,11 +157,13 @@ export default function Checkout() {
         paymentEl.mount("#morro-payment");
         setPhase("ready");
       } catch (e) {
-        setError(e.response?.data?.detail || e.message || "Checkout is unavailable right now.");
+        if (!alive.current) return;
+        const detail = e.response?.data?.detail;
+        setError(typeof detail === "string" ? detail : e.response ? "Something in your bag can't be checked out. Check the sizes and quantities." : e.message || "Checkout is unavailable right now.");
         setPhase("error");
       }
     })();
-    return () => clearTimeout(timer.current);
+    return leave;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -150,6 +179,7 @@ export default function Checkout() {
     const key = addrKey(value);
     if (key === lastAddr.current) return;
     lastAddr.current = key;
+    const run = ++pricing.current;
     const actions = actionsRef.current;
     setShipState("pricing");
     setShipError("");
@@ -163,6 +193,7 @@ export default function Checkout() {
       if (data.type === "error") throw new Error(data.message);
       return data;
     }).catch((e) => ({ type: "error", error: e }));
+    if (run !== pricing.current || !alive.current) return;
     if (result.type === "error") {
       lastAddr.current = "";
       setShipError(result.error?.message || "We couldn't price shipping for that address.");
@@ -194,6 +225,7 @@ export default function Checkout() {
       return;
     }
     setPaying(true);
+    payingRef.current = true;
     try {
       await api.post("/checkout/opt-in", { checkout_session_id: sessionIdRef.current, opt_in: optIn });
     } catch { /* never blocks paying */ }
@@ -211,6 +243,7 @@ export default function Checkout() {
       r = { type: "error", error: e };
     }
     if (r.type === "error") {
+      payingRef.current = false;
       addressRef.current?.mount("#morro-ship-address");
       setAddressHidden(false);
       setPayError(r.error?.message || "Payment didn't go through. Try again.");
@@ -275,7 +308,7 @@ export default function Checkout() {
 
   if (phase === "empty") {
     return (
-      <div className="px-[20px] text-center" style={{ paddingTop: 160, paddingBottom: 160 }} data-testid="checkout-empty">
+      <div className="px-[20px] text-center" style={{ paddingTop: "clamp(90px, 16vw, 160px)", paddingBottom: "clamp(90px, 16vw, 160px)" }} data-testid="checkout-empty">
         <p className="t-mono-sm mb-[24px]">YOUR BAG IS EMPTY</p>
         <Link to="/shop" className="btn-primary">SHOP</Link>
       </div>
@@ -283,10 +316,10 @@ export default function Checkout() {
   }
 
   return (
-    <div className="px-[20px] md:px-[40px]" style={{ paddingTop: 120, paddingBottom: 120 }} data-testid="checkout-page">
-      <div className="max-w-[1100px] mx-auto grid md:grid-cols-[minmax(0,1fr)_380px] gap-[48px]">
+    <div className="px-[20px] md:px-[40px] pt-[36px] pb-[70px] md:py-[120px]" data-testid="checkout-page">
+      <h1 className="font-display max-w-[1100px] mx-auto mb-[24px] md:mb-[32px]" style={{ fontSize: "clamp(28px,4vw,44px)", lineHeight: 1.1 }}>CHECKOUT</h1>
+      <div className="max-w-[1100px] mx-auto grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_380px] gap-[36px] md:gap-[48px]">
         <div>
-          <h1 className="font-display mb-[32px]" style={{ fontSize: "clamp(28px,4vw,44px)" }}>CHECKOUT</h1>
           {cheaper && !paying && (
             <div role="status" data-testid="checkout-cheaper" className="flex flex-wrap items-center justify-between mb-[32px]" style={{ background: "var(--black)", color: "#fff", padding: "16px 18px", gap: 14 }}>
               <span className="t-mono-xs">THE SALE JUST STARTED. YOUR PRICE IS LOWER NOW.</span>
@@ -296,7 +329,10 @@ export default function Checkout() {
           {phase === "error" && (
             <div className="mb-[24px]" data-testid="checkout-error">
               <p className="t-mono-sm mb-[16px]">{error}</p>
-              <Link to="/shop" className="t-mono-xs underline">BACK TO SHOP</Link>
+              <div className="flex flex-wrap items-center gap-[20px]">
+                {cart.length > 0 && <button type="button" className="btn-primary" onClick={() => setCartOpen(true)} data-testid="checkout-edit-bag">EDIT YOUR BAG</button>}
+                <Link to="/shop" className="tap t-mono-xs underline">BACK TO SHOP</Link>
+              </div>
             </div>
           )}
           {phase === "loading" && <p className="t-mono-xs mb-[24px]" style={{ color: "var(--muted)" }}>LOADING SECURE CHECKOUT…</p>}
@@ -307,6 +343,7 @@ export default function Checkout() {
               <input
                 id="morro-email"
                 type="email"
+                inputMode="email"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setEmailError(""); }}
@@ -317,8 +354,8 @@ export default function Checkout() {
                 data-testid="checkout-email"
               />
               {emailError && <p className="t-mono-xs mt-[6px]" style={{ color: "#B42318" }}>{emailError}</p>}
-              <label className="flex items-start gap-[10px] mt-[14px] cursor-pointer t-mono-xs" data-testid="checkout-optin">
-                <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-[2px]" />
+              <label className="flex items-center gap-[12px] mt-[6px] py-[10px] cursor-pointer t-mono-xs" data-testid="checkout-optin">
+                <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} style={{ accentColor: "#111" }} />
                 <span>EMAIL ME ABOUT RESTOCKS AND NEW RELEASES</span>
               </label>
             </Section>
@@ -346,7 +383,7 @@ export default function Checkout() {
                       key={o.id}
                       type="button"
                       onClick={() => actionsRef.current.updateShippingOption(o.id)}
-                      className="flex justify-between items-center text-left px-[14px] py-[12px]"
+                      className="flex justify-between items-center gap-[12px] text-left px-[14px] py-[12px]"
                       style={{ border: chosen === o.id ? "2px solid var(--ink)" : "1px solid var(--hairline)", background: "#fff" }}
                       data-testid="checkout-ship-option"
                     >
@@ -389,14 +426,14 @@ export default function Checkout() {
           </div>
         </div>
 
-        <aside className="md:sticky md:top-[110px] self-start" style={{ border: "1px solid var(--ink)", padding: 20 }} data-testid="checkout-summary">
+        <aside className="order-first md:order-none md:sticky md:top-[110px] self-start" style={{ border: "1px solid var(--ink)", padding: 20 }} data-testid="checkout-summary">
           <p className="t-mono-sm mb-[16px]">ORDER SUMMARY</p>
           {(lines || cart).map((i) => (
             <div key={`${i.name}-${i.size}-${i.color}`} className="flex gap-[12px] mb-[14px]">
               <img src={thumb(i.image)} alt="" style={{ width: 64, height: 80, objectFit: "cover", background: "var(--flatlay)" }} />
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <p className="t-mono-xs">{i.name.toUpperCase()}</p>
-                <p className="t-mono-xs" style={{ color: "var(--muted)" }}>{i.color} / {i.size} · QTY {i.qty}</p>
+                <p className="t-mono-xs" style={{ color: "var(--muted)" }}>{i.color} / {i.size} · <span className="whitespace-nowrap">QTY {i.qty}</span></p>
               </div>
               <p className="t-mono-xs text-right">
                 {i.compare_at && <s className="block" style={{ color: "var(--muted)" }}><span className="sr-only">Regular price </span>${(i.compare_at * i.qty).toFixed(2)}</s>}

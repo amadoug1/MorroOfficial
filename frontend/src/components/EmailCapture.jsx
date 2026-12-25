@@ -115,7 +115,7 @@ export function EmailCapture({
               disabled={done || busy}
               style={{
                 height: h,
-                padding: compact ? "0 18px" : "0 28px",
+                padding: compact ? "0 18px" : "0 clamp(18px, 6vw, 28px)",
                 fontWeight: 700,
                 fontSize: 13,
                 textTransform: "uppercase",
@@ -130,7 +130,7 @@ export function EmailCapture({
           </span>
         </div>
         {showSms && !done && (
-          <label className="t-mono-xs flex items-center mt-[15px] cursor-pointer" style={{ gap: 10, color: dark ? "var(--muted-dark)" : "var(--muted)" }}>
+          <label className="t-mono-xs flex items-center mt-[8px] py-[8px] cursor-pointer" style={{ gap: 10, color: dark ? "var(--muted-dark)" : "var(--muted)" }}>
             <input
               type="checkbox"
               data-testid={`sms-checkbox-${tag || source}`}

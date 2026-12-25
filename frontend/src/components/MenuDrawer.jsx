@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useStore } from "../lib/store";
 import { MenuWatermark } from "./Monogram";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 const LINKS = [
   ["Shop all", "/shop"],
@@ -12,6 +13,7 @@ const LINKS = [
 export function MenuDrawer() {
   const { menuOpen, setMenuOpen } = useStore();
   const close = () => setMenuOpen(false);
+  useScrollLock(menuOpen);
 
   return (
     <>
@@ -27,13 +29,13 @@ export function MenuDrawer() {
         style={{ width: "min(420px, 100vw)" }}
       >
         <MenuWatermark />
-        <div className="flex items-center justify-between px-[25px] md:px-[40px]" style={{ height: 64, borderBottom: "1px solid var(--ink)" }}>
+        <div className="flex items-center justify-between px-[25px] md:px-[40px]" style={{ height: 64, flexShrink: 0, borderBottom: "1px solid var(--ink)" }}>
           <span className="t-mono-sm">MORRO</span>
-          <button data-testid="menu-close-button" className="t-mono-sm" style={{ color: "var(--muted)" }} onClick={close}>
+          <button data-testid="menu-close-button" className="tap t-mono-sm" style={{ color: "var(--muted)" }} onClick={close}>
             CLOSE
           </button>
         </div>
-        <nav className="relative z-[1] flex-1 overflow-y-auto px-[25px] md:px-[40px] py-[30px]" data-lenis-prevent>
+        <nav className="relative z-[1] flex-1 overflow-y-auto overscroll-contain px-[25px] md:px-[40px] py-[30px]" data-lenis-prevent>
           <ul>
             {LINKS.map(([label, to]) => (
               <li key={label}>
@@ -41,7 +43,7 @@ export function MenuDrawer() {
                   to={to}
                   data-testid={`menu-link-${label.toLowerCase().replace(/\s+/g, "-")}`}
                   className="font-display block"
-                  style={{ fontSize: 32, lineHeight: "58px", color: "var(--ink)" }}
+                  style={{ fontSize: "min(32px, 8vw)", lineHeight: 1.05, padding: "12px 0", color: "var(--ink)" }}
                   onClick={close}
                 >
                   {label}

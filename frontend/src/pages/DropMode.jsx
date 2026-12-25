@@ -16,7 +16,7 @@ function pad(n) {
 function CountDigit({ value, label }) {
   return (
     <div className="flex flex-col items-center">
-      <div className="overflow-hidden" style={{ height: "1em", fontSize: "clamp(40px, 8vw, 80px)", lineHeight: 1 }}>
+      <div className="relative overflow-hidden" style={{ height: "1em", fontSize: "min(10vw, clamp(40px, 8vw, 80px))", lineHeight: 1 }}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={value}
@@ -93,7 +93,7 @@ export default function DropMode() {
   const clock = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
   return (
-    <div className="relative overflow-hidden" style={{ background: "var(--black)", color: "var(--paper)", minHeight: "100vh" }} data-testid="drop-mode-page">
+    <div className="drop-page relative overflow-hidden" style={{ background: "var(--black)", color: "var(--paper)" }} data-testid="drop-mode-page">
       <MonogramField opacity={0.03} />
       {isAdmin && (
         <div
@@ -158,7 +158,7 @@ export default function DropMode() {
           ].map(([val, label], i) => (
             <div key={label} className="flex items-start" style={{ gap: "clamp(8px, 3vw, 30px)" }}>
               {i > 0 && (
-                <span className="font-mono" style={{ fontSize: "clamp(40px, 8vw, 80px)", fontWeight: 500, color: "#4A4A4A", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
+                <span className="font-mono" style={{ fontSize: "min(10vw, clamp(40px, 8vw, 80px))", fontWeight: 500, color: "#4A4A4A", lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
                   :
                 </span>
               )}
@@ -186,7 +186,7 @@ export default function DropMode() {
           {!pwOpen ? (
             <button
               data-testid="password-reveal"
-              className="t-mono-xs flex items-center"
+              className="tap t-mono-xs flex items-center"
               style={{ gap: 8, color: "var(--muted-dark)" }}
               onClick={() => setPwOpen(true)}
             >
@@ -220,13 +220,13 @@ export default function DropMode() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4" style={{ gap: 10 }}>
             {teasers.slice(0, 4).map((t, i) => (
-              <div key={i} data-testid={`teaser-tile-${i}`} className="teaser-tile relative flex items-center justify-center" style={{ aspectRatio: "4/5", background: "#0A0A0A", border: "1px solid #262626" }}>
+              <div key={i} data-testid={`teaser-tile-${i}`} className="teaser-tile relative overflow-hidden flex items-center justify-center" style={{ aspectRatio: "4/5", background: "#0A0A0A", border: "1px solid #262626" }}>
                 {t.image ? (
                   <img
                     src={t.image} srcSet={srcSet(t.image)} sizes="(min-width: 768px) 25vw, 50vw"
                     alt=""
                     className="absolute inset-0 w-full h-full object-cover"
-                    style={{ filter: "blur(12px) brightness(0.45)" }}
+                    style={{ filter: "blur(12px) brightness(0.45)", transform: "scale(1.12)" }}
                     loading="lazy"
                   />
                 ) : (
@@ -243,13 +243,13 @@ export default function DropMode() {
 
       {/* Footer strip */}
       <div
-        className="t-mono-xs flex items-center justify-between px-[15px] md:px-[25px]"
-        style={{ height: 44, borderTop: "1px solid #1F1F1F", color: "#8F8F8F" }}
+        className="t-mono-xs flex flex-wrap items-center justify-between gap-x-[14px] gap-y-[6px] px-[15px] md:px-[25px] pt-[10px]"
+        style={{ minHeight: 44, paddingBottom: "calc(10px + env(safe-area-inset-bottom))", borderTop: "1px solid #1F1F1F", color: "#8F8F8F" }}
         data-testid="drop-footer-strip"
       >
         <span>© 2026 MORRO</span>
         {!isAdmin && (
-          <a href="/account" data-testid="drop-staff-signin" style={{ color: "#8F8F8F" }}>STAFF SIGN IN</a>
+          <a href="/account" data-testid="drop-staff-signin" className="tap" style={{ color: "#8F8F8F" }}>STAFF SIGN IN</a>
         )}
         <a href="https://www.instagram.com/morroxxvl/" target="_blank" rel="noopener noreferrer" style={{ color: "#8F8F8F" }} data-testid="drop-instagram">
           INSTAGRAM @MORROXXVL

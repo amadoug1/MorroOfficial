@@ -21,7 +21,7 @@ function Section({ title, link, children }) {
     <section className="mb-[44px]">
       <div className="flex justify-between items-baseline mb-[16px] pb-[8px]" style={{ borderBottom: "1px solid var(--hairline)" }}>
         <p className="t-mono-sm">{title}</p>
-        {link && <a href={link} target="_blank" rel="noreferrer" className="t-mono-xs" style={{ textDecoration: "underline" }}>VIEW ↗</a>}
+        {link && <a href={link} target="_blank" rel="noreferrer" className="tap t-mono-xs" style={{ textDecoration: "underline" }}>VIEW ↗</a>}
       </div>
       <div className="flex flex-col gap-[16px]">{children}</div>
     </section>
@@ -45,7 +45,7 @@ export default function Content({ settings, onSettings }) {
         ? <textarea className="t-body outline-none" style={{ ...area, fontSize: 14 }} value={c[k]} onChange={(e) => set(k, e.target.value)} />
         : <input className="t-mono-sm outline-none" style={field} value={c[k]} onChange={(e) => set(k, e.target.value)} />}
       {c[k] !== CONTENT_DEFAULTS[k] && (
-        <button type="button" className="t-mono-xs mt-[6px]" style={{ color: "var(--muted)" }} onClick={() => set(k, CONTENT_DEFAULTS[k])}>RESET TO ORIGINAL</button>
+        <button type="button" className="tap t-mono-xs mt-[10px]" style={{ color: "var(--muted)" }} onClick={() => set(k, CONTENT_DEFAULTS[k])}>RESET TO ORIGINAL</button>
       )}
     </div>
   );
@@ -99,7 +99,7 @@ export default function Content({ settings, onSettings }) {
         ))}
       </Section>
 
-      <div className="sticky bottom-0 py-[16px] flex items-center gap-[16px]" style={{ background: "var(--paper)", borderTop: "1px solid var(--hairline)" }}>
+      <div className="sticky bottom-0 flex items-center gap-[16px]" style={{ paddingTop: 16, paddingBottom: "calc(16px + env(safe-area-inset-bottom))", background: "var(--paper)", borderTop: "1px solid var(--hairline)" }}>
         <button type="button" className="btn-primary" style={{ height: 50, padding: "0 34px" }} onClick={save} disabled={busy} data-testid="content-save">
           {busy ? "SAVING…" : "SAVE CONTENT"}
         </button>

@@ -4,7 +4,7 @@ import { Star, useReducedMotion } from "./Star";
 
 function Line({ words, direction, progress }) {
   const reduced = useReducedMotion();
-  const x = useTransform(progress, [0, 1], direction === "left" ? ["0%", "-30%"] : ["-30%", "0%"]);
+  const x = useTransform(progress, [0, 1], direction === "left" ? ["0%", "-5%"] : ["-7%", "-2%"]);
 
   // repeat enough words so a single word crosses center multiple times
   const reps = [];
@@ -12,13 +12,11 @@ function Line({ words, direction, progress }) {
 
   return (
     <motion.div
-      className="flex items-center whitespace-nowrap"
+      className="flex w-max items-center whitespace-nowrap"
       style={{ x: reduced ? 0 : x, fontSize: "clamp(64px, 13vw, 180px)", lineHeight: 1.05 }}
     >
       {reps.map((w, i) => {
-        // word roughly centered when its index in the moving strip passes middle
-        const centerWord = Math.floor(reps.length / 2) + (direction === "left" ? -1 : 1);
-        const filled = i === centerWord;
+        const filled = i === 1; // the word that crosses the middle of the screen
         return (
           <span key={i} className="flex items-center">
             <span

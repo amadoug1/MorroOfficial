@@ -15,7 +15,7 @@ export const errText = (e, fallback = "That didn't work. Try again.") =>
 
 export function Title({ children, action }) {
   return (
-    <div className="flex items-end justify-between gap-[20px] pb-[14px] mb-[28px]" style={{ borderBottom: "1px solid var(--ink)" }}>
+    <div className="flex flex-wrap items-end justify-between gap-x-[20px] gap-y-[12px] pb-[14px] mb-[28px]" style={{ borderBottom: "1px solid var(--ink)" }}>
       <h1 className="font-display" style={{ fontSize: 28, lineHeight: 1 }}>{children}</h1>
       {action}
     </div>
@@ -31,10 +31,12 @@ export function Label({ children, hint }) {
 }
 
 export function Stat({ label, value, sub }) {
+  // Long amounts shrink on phones instead of breaking in the middle of a number.
+  const size = `min(26px, calc((50vw - 50px) / ${(Math.max(3, String(value).length) * 0.8).toFixed(1)}))`;
   return (
-    <div className="p-[16px]" style={{ background: "var(--studio)" }}>
+    <div className="p-[12px] md:p-[16px] h-full" style={{ background: "var(--studio)" }}>
       <p className="t-mono-xs" style={{ color: "var(--muted)" }}>{label}</p>
-      <p className="font-display mt-[6px]" style={{ fontSize: "clamp(17px, 5vw, 26px)", lineHeight: 1.1, overflowWrap: "anywhere" }}>{value}</p>
+      <p className="font-display mt-[6px]" style={{ fontSize: size, lineHeight: 1.1, overflowWrap: "anywhere" }}>{value}</p>
       {sub && <p className="t-mono-xs mt-[4px]" style={{ color: "var(--muted)" }}>{sub}</p>}
     </div>
   );
@@ -48,7 +50,7 @@ export function Toggle({ on, onChange, label, hint, testid }) {
         {hint && <p className="t-mono-xs mt-[3px]" style={{ color: "var(--muted)" }}>{hint}</p>}
       </div>
       <button type="button" role="switch" aria-checked={!!on} aria-label={label} data-testid={testid} onClick={() => onChange(!on)}
-        className="shrink-0" style={{ width: 44, height: 24, border: "1px solid var(--ink)", position: "relative", background: on ? "var(--ink)" : "transparent" }}>
+        className="tap shrink-0" style={{ width: 44, height: 24, border: "1px solid var(--ink)", position: "relative", background: on ? "var(--ink)" : "transparent" }}>
         <span style={{ position: "absolute", top: 2, left: on ? 22 : 2, width: 18, height: 18, background: on ? "white" : "var(--ink)", transition: "left 200ms ease" }} />
       </button>
     </div>
@@ -66,9 +68,9 @@ export function Pill({ children, dark }) {
 
 export function Tabs({ value, onChange, items }) {
   return (
-    <div className="flex flex-wrap gap-x-[20px] gap-y-[8px] mb-[18px]">
+    <div className="flex flex-wrap gap-x-[20px] md:gap-y-[8px] mb-[10px] md:mb-[18px]">
       {items.map(([v, label, count]) => (
-        <button key={v} type="button" className="t-mono-xs" onClick={() => onChange(v)}
+        <button key={v} type="button" className="t-mono-xs py-[13px] md:py-0" onClick={() => onChange(v)}
           style={{ color: value === v ? "var(--ink)" : "var(--muted)", textDecoration: value === v ? "underline" : "none", textUnderlineOffset: 4 }}>
           {label}{count !== undefined ? ` (${count})` : ""}
         </button>
@@ -124,13 +126,13 @@ export function PhotoField({ value, onChange, label, hint, ratio = "4 / 5", test
           {value ? <img src={thumb(value)} alt="" className="w-full h-full object-cover" /> : <span className="t-mono-xs" style={{ color: "var(--muted)" }}>{busy ? "…" : "+ PHOTO"}</span>}
         </button>
         <div className="flex-1 min-w-0 flex flex-col gap-[8px]">
-          <div className="flex flex-wrap gap-[14px]">
-            <button type="button" className="t-mono-xs" style={{ textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => input.current?.click()}>
+          <div className="flex flex-wrap gap-[22px] md:gap-[14px]">
+            <button type="button" className="tap t-mono-xs py-[6px] md:py-0" style={{ textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => input.current?.click()}>
               {busy ? "UPLOADING…" : value ? "REPLACE" : "UPLOAD"}
             </button>
-            {value && <button type="button" className="t-mono-xs" style={{ color: "var(--muted)" }} onClick={() => onChange("")}>REMOVE</button>}
+            {value && <button type="button" className="tap t-mono-xs py-[6px] md:py-0" style={{ color: "var(--muted)" }} onClick={() => onChange("")}>REMOVE</button>}
           </div>
-          <input className="t-mono-xs outline-none" style={{ ...field, height: 36 }} placeholder="OR PASTE A LINK"
+          <input className="t-mono-xs outline-none" style={{ ...field, height: 42 }} placeholder="OR PASTE A LINK"
             value={value || ""} onChange={(e) => onChange(e.target.value.trim())} />
           {err && <p className="t-mono-xs" style={{ color: "#B00020" }}>{err}</p>}
         </div>
@@ -166,7 +168,7 @@ export function PhotoList({ value = [], onChange }) {
   };
   return (
     <div>
-      <div className="grid gap-[10px]" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))" }}
+      <div className="grid gap-[10px]" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))" }}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
         {value.map((src, i) => (
           <div key={src + i}>
@@ -175,9 +177,9 @@ export function PhotoList({ value = [], onChange }) {
               {i === 0 && <span className="absolute top-[4px] left-[4px]"><Pill dark>MAIN</Pill></span>}
             </div>
             <div className="flex justify-between mt-[4px]">
-              <button type="button" className="t-mono-xs" aria-label="Move left" onClick={() => move(i, -1)} style={{ opacity: i ? 1 : 0.25 }}>←</button>
+              <button type="button" className="t-mono-xs px-[8px] py-[12px] md:p-0" aria-label="Move left" onClick={() => move(i, -1)} style={{ opacity: i ? 1 : 0.25 }}>←</button>
               <button type="button" className="t-mono-xs" style={{ color: "var(--muted)" }} onClick={() => onChange(value.filter((_, k) => k !== i))}>REMOVE</button>
-              <button type="button" className="t-mono-xs" aria-label="Move right" onClick={() => move(i, 1)} style={{ opacity: i < value.length - 1 ? 1 : 0.25 }}>→</button>
+              <button type="button" className="t-mono-xs px-[8px] py-[12px] md:p-0" aria-label="Move right" onClick={() => move(i, 1)} style={{ opacity: i < value.length - 1 ? 1 : 0.25 }}>→</button>
             </div>
           </div>
         ))}

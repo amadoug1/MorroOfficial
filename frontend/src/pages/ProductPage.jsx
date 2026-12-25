@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { motion, AnimatePresence, useInView } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Minus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { api, getFresh, useStore } from "../lib/store";
-import { Star, BecomingHeadline, FocusImage, DrawRule, EASE, Wipe } from "../components/Star";
+import { Star, BecomingHeadline, fitSize, FocusImage, DrawRule, EASE, Wipe } from "../components/Star";
 import { srcSet } from "@/lib/img";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { FIT_NOTES, SHIPPING_SUMMARY, MODELS } from "@/lib/policies";
 import { EmailCapture } from "../components/EmailCapture";
@@ -42,6 +43,9 @@ function Accordion({ title, children, id, defaultOpen = false }) {
   );
 }
 
+// The close-up of the circle M on the sleeve is the fifth photo.
+const SLEEVE = 4;
+
 const SEEN_IN = [
   [3, "/brand/lookbook-03.jpg"],
   [9, "/brand/lookbook-09.jpg"],
@@ -49,11 +53,26 @@ const SEEN_IN = [
   [7, "/brand/lookbook-07.jpg"],
 ];
 
-/* 9b: fullscreen viewer */
+/* 9b: fullscreen viewer. Swipe between photos, tap or pinch to zoom, drag to look around, pull down to close. */
+const REST = { scale: 1, x: 0, y: 0 };
+
 function Viewer({ images, index, onClose, onNav }) {
-  const [zoomed, setZoomed] = useState(false);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const drag = useRef(null);
+  const [view, setView] = useState(REST);
+  const [touching, setTouching] = useState(false);
+  const stage = useRef(null);
+  const live = useRef(REST); // same as `view`, readable inside pointer events
+  const points = useRef(new Map());
+  const start = useRef(null);
+  useScrollLock(true);
+
+  const show = (v) => { live.current = v; setView(v); };
+
+  // Keeps a zoomed photo from being dragged off the screen.
+  const bounded = ({ scale, x, y }) => {
+    const box = stage.current.getBoundingClientRect();
+    const [mx, my] = [(box.width * (scale - 1)) / 2, (box.height * (scale - 1)) / 2];
+    return { scale, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+  };
 
   useEffect(() => {
     const onKey = (e) => {
@@ -65,102 +84,148 @@ function Viewer({ images, index, onClose, onNav }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, onNav]);
 
-  useEffect(() => {
-    setZoomed(false);
-    setPos({ x: 0, y: 0 });
-  }, [index]);
+  useEffect(() => { show(REST); }, [index]);
 
-  const toggleZoom = (e) => {
-    if (!zoomed) {
-      setZoomed(true);
-    } else {
-      setZoomed(false);
-      setPos({ x: 0, y: 0 });
-    }
+  const spread = () => {
+    const [a, b] = [...points.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
   };
 
+  // Start (or restart) a gesture from where the fingers are now.
+  const begin = (moved) => {
+    const [p] = [...points.current.values()];
+    start.current = { x: p.x, y: p.y, view: live.current, spread: points.current.size > 1 ? spread() : 0, moved };
+  };
+
+  const down = (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setTouching(true);
+    begin(points.current.size > 1);
+  };
+
+  const move = (e) => {
+    if (!points.current.has(e.pointerId) || !start.current) return;
+    points.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const s = start.current;
+    if (points.current.size > 1) {
+      const scale = Math.max(1, Math.min(4, (s.view.scale * spread()) / s.spread));
+      show(bounded({ ...s.view, scale }));
+      return;
+    }
+    const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
+    if (Math.hypot(dx, dy) > 8) s.moved = true;
+    if (!s.moved) return;
+    if (s.view.scale > 1) show(bounded({ scale: s.view.scale, x: s.view.x + dx, y: s.view.y + dy }));
+    else show(Math.abs(dx) > Math.abs(dy) ? { scale: 1, x: dx, y: 0 } : { scale: 1, x: 0, y: Math.max(0, dy) });
+  };
+
+  const up = (e) => {
+    if (!points.current.delete(e.pointerId)) return;
+    if (points.current.size) { begin(true); return; } // one finger of a pinch lifted
+    setTouching(false);
+    const s = start.current;
+    start.current = null;
+    const now = live.current;
+    if (e.type === "pointercancel") { if (now.scale === 1) show(REST); return; }
+    if (!s.moved) { show(now.scale > 1 ? REST : { ...REST, scale: 2 }); return; }
+    if (now.scale > 1) return;
+    if (Math.abs(now.x) > 50) { onNav(now.x < 0 ? 1 : -1); return; }
+    if (now.y > 110) { onClose(); return; }
+    show(REST);
+  };
+
+  const arrow = "absolute top-1/2 -translate-y-1/2 z-[2] flex items-center justify-center";
   return (
     <motion.div
-      className="fixed inset-0 z-[95] flex items-center justify-center"
-      style={{ background: "var(--black)" }}
+      className="fixed inset-0 z-[95] flex items-center justify-center overflow-hidden"
+      style={{ background: "var(--black)", color: "var(--paper)" }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Product photos"
       data-testid="image-viewer"
     >
-      <span className="t-mono-sm absolute top-[20px] left-[20px]" style={{ color: "var(--paper)" }} data-testid="viewer-counter">
+      <span className="t-mono-sm absolute left-[20px] z-[2] flex items-center pointer-events-none" style={{ top: "calc(6px + env(safe-area-inset-top))", height: 48, mixBlendMode: "difference" }} data-testid="viewer-counter">
         {String(index + 1).padStart(2, "0")} / {String(images.length).padStart(2, "0")}
       </span>
-      <button className="t-mono-sm absolute top-[20px] right-[20px]" style={{ color: "var(--paper)" }} onClick={onClose} data-testid="viewer-close">
+      <button className="t-mono-sm absolute right-0 z-[2] px-[20px]" style={{ top: "calc(6px + env(safe-area-inset-top))", height: 48, mixBlendMode: "difference" }} onClick={onClose} data-testid="viewer-close">
         CLOSE
       </button>
-      <button className="absolute left-[15px] top-1/2 -translate-y-1/2" style={{ color: "var(--paper)" }} onClick={() => onNav(-1)} aria-label="Previous" data-testid="viewer-prev">
+      <button className={`${arrow} left-0 md:left-[8px]`} style={{ width: 48, height: 64, mixBlendMode: "difference" }} onClick={() => onNav(-1)} aria-label="Previous" data-testid="viewer-prev">
         <ChevronLeft size={28} strokeWidth={1} />
       </button>
-      <button className="absolute right-[15px] top-1/2 -translate-y-1/2" style={{ color: "var(--paper)" }} onClick={() => onNav(1)} aria-label="Next" data-testid="viewer-next">
+      <button className={`${arrow} right-0 md:right-[8px]`} style={{ width: 48, height: 64, mixBlendMode: "difference" }} onClick={() => onNav(1)} aria-label="Next" data-testid="viewer-next">
         <ChevronRight size={28} strokeWidth={1} />
       </button>
-      <AnimatePresence mode="wait">
-        <motion.img
-          key={index}
-          src={images[index]}
-          alt=""
-          className="object-contain select-none"
-          style={{
-            maxWidth: "90vw",
-            maxHeight: "88vh",
-            transform: `scale(${zoomed ? 2 : 1}) translate(${pos.x / (zoomed ? 2 : 1)}px, ${pos.y / (zoomed ? 2 : 1)}px)`,
-            cursor: zoomed ? "grab" : "zoom-in",
-          }}
-          initial={{ x: 40, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          exit={{ x: -40, opacity: 0 }}
-          transition={{ duration: 0.3, ease: EASE }}
-          onClick={toggleZoom}
-          onMouseDown={(e) => {
-            if (!zoomed) return;
-            drag.current = { sx: e.clientX - pos.x, sy: e.clientY - pos.y };
-          }}
-          onMouseMove={(e) => {
-            if (!zoomed || !drag.current || e.buttons !== 1) return;
-            setPos({ x: e.clientX - drag.current.sx, y: e.clientY - drag.current.sy });
-          }}
-          onMouseUp={() => (drag.current = null)}
-          onMouseLeave={() => (drag.current = null)}
-          onWheel={(e) => {
-            if (e.deltaY < 0 && !zoomed) setZoomed(true);
-            if (e.deltaY > 0 && zoomed) { setZoomed(false); setPos({ x: 0, y: 0 }); }
-          }}
-          draggable={false}
-        />
-      </AnimatePresence>
+      <div
+        ref={stage}
+        className="absolute inset-0 flex items-center justify-center"
+        style={{ touchAction: "none", cursor: view.scale > 1 ? "grab" : "zoom-in" }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onWheel={(e) => {
+          if (e.deltaY < 0 && view.scale === 1) show({ ...REST, scale: 2 });
+          if (e.deltaY > 0 && view.scale > 1) show(REST);
+        }}
+        data-testid="viewer-stage"
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={index}
+            initial={{ x: 40, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: EASE }}
+          >
+            <img
+              src={images[index]}
+              alt=""
+              className="viewer-photo object-contain select-none pointer-events-none"
+              style={{
+                transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+                transition: touching ? "none" : "transform 250ms cubic-bezier(0.16, 1, 0.3, 1)",
+                WebkitTouchCallout: "none",
+              }}
+              draggable={false}
+              data-testid="viewer-photo"
+            />
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </motion.div>
   );
 }
 
 /* 9c: mobile sticky buy bar */
-function StickyBuyBar({ product, size, onPick, visible }) {
+function StickyBuyBar({ product, size, soldOut, onPick, visible }) {
   if (!visible) return null;
   return (
     <motion.div
-      className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-between px-[15px]"
-      style={{ background: "var(--black)", height: 56 }}
-      initial={{ y: 56 }}
+      className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-between gap-[12px] pl-[20px] pr-[12px]"
+      style={{ background: "var(--black)", height: "calc(60px + env(safe-area-inset-bottom))", paddingBottom: "env(safe-area-inset-bottom)" }}
+      initial={{ y: "100%" }}
       animate={{ y: 0 }}
-      exit={{ y: 56 }}
+      exit={{ y: "100%" }}
       transition={{ duration: 0.3, ease: EASE }}
       data-testid="sticky-buy-bar"
     >
-      <span className="t-mono-xs" style={{ color: "var(--paper)" }}>
-        {product.name.toUpperCase()} · {shortPrice(product.price)}
+      <span className="t-mono-xs min-w-0" style={{ color: "var(--paper)", lineHeight: 1.5 }}>
+        <span className="block truncate">{product.name.toUpperCase()}</span>
+        {shortPrice(product.price)}{product.compare_at && <s className="ml-[6px]" style={{ color: "var(--muted-dark)" }}>{shortPrice(product.compare_at)}</s>}
       </span>
       <button
         data-testid="sticky-add-button"
         className="font-display"
-        style={{ background: "var(--paper)", color: "var(--black)", fontWeight: 700, fontSize: 12, textTransform: "uppercase", padding: "10px 16px", whiteSpace: "nowrap", flexShrink: 0 }}
+        style={{ background: "var(--paper)", color: "var(--black)", fontWeight: 700, fontSize: 12, textTransform: "uppercase", height: 44, padding: "0 16px", whiteSpace: "nowrap", flexShrink: 0 }}
         onClick={onPick}
       >
-        {size ? `ADD — ${size}` : "SELECT SIZE"}
+        {soldOut ? "NOTIFY ME" : size ? `ADD — ${size}` : "SELECT SIZE"}
       </button>
     </motion.div>
   );
@@ -175,9 +240,18 @@ export default function ProductPage() {
   const [imgIndex, setImgIndex] = useState(0);
   const [viewer, setViewer] = useState(-1);
   const [showSticky, setShowSticky] = useState(false);
-  const addBtnRef = useRef(null);
+  const [addBtn, setAddBtn] = useState(null);
+  const [addBtnInView, setAddBtnInView] = useState(false);
   const sizeRef = useRef(null);
-  const addBtnInView = useInView(addBtnRef, { amount: 0.5 });
+  const carousel = useRef(null);
+
+  // The button only exists once the product has loaded, so watch it from the moment it appears.
+  useEffect(() => {
+    if (!addBtn) return undefined;
+    const io = new IntersectionObserver(([e]) => setAddBtnInView(e.isIntersecting), { threshold: 0.5, rootMargin: "0px 0px -60px 0px" });
+    io.observe(addBtn);
+    return () => { io.disconnect(); setAddBtnInView(false); };
+  }, [addBtn]);
 
   useEffect(() => {
     setProduct(null);
@@ -199,6 +273,13 @@ export default function ProductPage() {
   useEffect(() => {
     setShowSticky(!addBtnInView && !!product);
   }, [addBtnInView, product]);
+
+  // The buy bar covers the bottom of the screen on phones; the footer and scroll star make room for it.
+  useEffect(() => {
+    if (!product || !window.matchMedia("(max-width: 767px)").matches) return undefined;
+    document.documentElement.style.setProperty("--buy-bar", "60px");
+    return () => document.documentElement.style.removeProperty("--buy-bar");
+  }, [product]);
 
   usePageTitle(product?.name);
 
@@ -230,11 +311,14 @@ export default function ProductPage() {
 
   const stock = product.stock && Object.keys(product.stock).length ? product.stock : null;
   const sizeStock = size && stock ? stock[size] : null;
+  const unavailable = !!product.sold_out || sizeStock === 0;
 
   const add = (e) => {
-    if (!size) return;
-    const img = document.querySelector(`[data-testid="product-page"] img`);
-    const rect = img?.getBoundingClientRect();
+    if (!size || unavailable) return;
+    // Fly the photo that's on screen into the bag. If none is, just open the bag.
+    const img = [...document.querySelectorAll(`[data-testid="product-carousel"] button:nth-child(${imgIndex + 1}) img, [data-testid="gallery-img-0"] img`)].find((i) => i.offsetParent);
+    const box = img?.getBoundingClientRect();
+    const rect = box && box.width && box.bottom > 0 && box.top < window.innerHeight ? box : null;
     addToCart({
       product_id: product.slug,
       name: product.name,
@@ -248,7 +332,9 @@ export default function ProductPage() {
   };
 
   const stickyPick = () => {
-    if (size) {
+    if (unavailable) {
+      document.querySelector('[data-testid="restock-alert"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (size) {
       add();
     } else {
       sizeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -258,7 +344,7 @@ export default function ProductPage() {
   return (
     <div data-testid="product-page">
       <div className="px-[20px] md:px-[40px] pt-[20px] pb-[60px]">
-        <p className="t-mono-xs mb-[25px]" style={{ color: "var(--muted)" }} data-testid="breadcrumb">
+        <p className="t-mono-xs mb-[16px] md:mb-[25px]" style={{ color: "var(--muted)" }} data-testid="breadcrumb">
           SHOP / {product.name.toUpperCase()}
         </p>
         <div className="grid md:grid-cols-[1fr_460px]" style={{ gap: 40 }}>
@@ -286,8 +372,8 @@ export default function ProductPage() {
             </div>
             <div className="md:hidden relative" style={{ background: "var(--flatlay)" }}>
               <div
-                className="overflow-x-auto flex snap-x snap-mandatory"
-                style={{ scrollbarWidth: "none" }}
+                ref={carousel}
+                className="scroll-row !gap-0 snap-x snap-mandatory"
                 onScroll={(e) => setImgIndex(Math.round(e.target.scrollLeft / e.target.clientWidth))}
                 data-testid="product-carousel"
               >
@@ -302,9 +388,9 @@ export default function ProductPage() {
                   </button>
                 ))}
               </div>
-              <div className="absolute bottom-[15px] left-0 right-0 flex justify-center" style={{ gap: 8 }}>
+              <div className="absolute bottom-[15px] left-0 right-0 flex justify-center pointer-events-none" style={{ gap: 8, mixBlendMode: "difference" }}>
                 {gallery.map((_, i) => (
-                  <span key={i} data-testid={`carousel-dot-${i}`} style={{ width: 5, height: 5, borderRadius: "50%", background: i === imgIndex ? "var(--ink)" : "#BDBDBD" }} />
+                  <span key={i} data-testid={`carousel-dot-${i}`} style={{ width: i === imgIndex ? 16 : 5, height: 5, background: "#fff", opacity: i === imgIndex ? 1 : 0.4, transition: "width 200ms ease" }} />
                 ))}
               </div>
             </div>
@@ -315,7 +401,7 @@ export default function ProductPage() {
             <div className="md:sticky" style={{ top: 20 }}>
               <p className="t-mono-sm mb-[15px]" style={{ color: "var(--muted)" }} data-testid="product-drop-label">[ MORRO OFFICIAL ]</p>
               <h1 className="mb-[15px]" data-testid="product-name">
-                <BecomingHeadline style={{ fontSize: 38, lineHeight: 1 }}>
+                <BecomingHeadline style={{ fontSize: fitSize(product.name, "38px"), lineHeight: 1 }}>
                   {product.name.toUpperCase()}
                 </BecomingHeadline>
               </h1>
@@ -339,13 +425,15 @@ export default function ProductPage() {
                 className="auth-note w-full flex items-center text-left mb-[30px]"
                 style={{ border: "1px solid var(--ink)", padding: 14, gap: 14, background: "transparent" }}
                 onClick={() => {
-                  const sleeve = document.querySelector('[data-testid="gallery-img-4"]') || document.querySelector('[data-testid="product-carousel"]');
-                  sleeve?.scrollIntoView({ behavior: "smooth", block: "center" });
-                  const target = document.querySelector('[data-testid="gallery-img-4"]');
-                  if (target) {
-                    target.classList.add("sleeve-highlight");
-                    setTimeout(() => target.classList.remove("sleeve-highlight"), 1400);
-                  }
+                  // Desktop shows every photo; phones swipe through them one at a time.
+                  const strip = carousel.current;
+                  const onPhone = strip?.offsetParent;
+                  const target = onPhone ? strip.children[SLEEVE] : document.querySelector(`[data-testid="gallery-img-${SLEEVE}"]`);
+                  if (!target) return;
+                  if (onPhone) strip.scrollTo({ left: target.offsetLeft, behavior: "smooth" });
+                  (onPhone ? strip : target).scrollIntoView({ behavior: "smooth", block: "center" });
+                  target.classList.add("sleeve-highlight");
+                  setTimeout(() => target.classList.remove("sleeve-highlight"), 1800);
                 }}
               >
                 <motion.img
@@ -357,7 +445,7 @@ export default function ProductPage() {
                 />
                 <span className="t-body-copy" style={{ fontSize: 12, color: "#2A2A2A" }}>
                   Look for the circle M on the sleeve.{" "}
-                  <span style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>See the detail →</span>
+                  <span style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>See the detail →</span>
                 </span>
               </button>
 
@@ -374,11 +462,11 @@ export default function ProductPage() {
 
               <div className="flex items-baseline justify-between mb-[10px]">
                 <p className="t-mono-sm" style={{ color: "var(--muted)" }}>SIZE</p>
-                <Link to="/client-services" data-testid="size-guide-link" className="t-mono-xs" style={{ color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
+                <Link to="/client-services" data-testid="size-guide-link" className="tap t-mono-xs" style={{ color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: 3 }}>
                   SIZE GUIDE
                 </Link>
               </div>
-              <div className="flex mb-[15px]" style={{ gap: 5 }} ref={sizeRef}>
+              <div className="flex flex-wrap mb-[15px]" style={{ gap: 5 }} ref={sizeRef}>
                 {product.sizes.map((s) => {
                   const sStock = stock ? stock[s] : null;
                   const soldOut = sStock === 0;
@@ -415,7 +503,7 @@ export default function ProductPage() {
                 </p>
               )}
 
-              <span ref={addBtnRef} className="block">
+              <span ref={setAddBtn} className="block">
                 <button
                   data-testid="add-to-bag-button"
                   className={size && sizeStock !== 0 ? "btn-primary w-full" : "btn-disabled w-full"}
@@ -428,7 +516,7 @@ export default function ProductPage() {
                 </button>
               </span>
               <p className="t-mono-xs mt-[10px]" style={{ color: "var(--muted)" }} data-testid="no-returns">
-                ALL SALES FINAL · NO RETURNS OR REFUNDS · <Link to="/returns" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>DETAILS</Link>
+                ALL SALES FINAL · NO RETURNS OR REFUNDS · <Link to="/returns" className="tap" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>DETAILS</Link>
               </p>
 
               {(product.sold_out || sizeStock === 0) && (
@@ -478,11 +566,11 @@ export default function ProductPage() {
 
       {/* Seen in lookbook */}
       <section className="px-[20px] md:px-[40px] pb-[60px]" data-testid="seen-in-lookbook">
-        <div className="flex items-baseline justify-between mb-[15px]">
+        <div className="flex items-end md:items-baseline justify-between gap-[16px] mb-[15px]">
           <h2>
-            <BecomingHeadline nowrap style={{ fontSize: 24 }}>SEEN IN THE LOOKBOOK</BecomingHeadline>
+            <BecomingHeadline nowrap style={{ fontSize: 24, lineHeight: 1.1 }}>SEEN IN THE <br className="md:hidden" />LOOKBOOK</BecomingHeadline>
           </h2>
-          <Link to="/lookbook" className="t-mono-xs" data-testid="seen-view-all">VIEW ALL →</Link>
+          <Link to="/lookbook" className="tap t-mono-xs whitespace-nowrap" data-testid="seen-view-all">VIEW ALL →</Link>
         </div>
         <DrawRule style={{ marginBottom: 25 }} />
         <div className="grid grid-cols-2 md:grid-cols-4" style={{ gap: 8 }}>
@@ -509,7 +597,7 @@ export default function ProductPage() {
 
       {/* Mobile sticky buy bar */}
       <AnimatePresence>
-        {showSticky && <StickyBuyBar product={product} size={size} onPick={stickyPick} visible />}
+        {showSticky && <StickyBuyBar product={product} size={size} soldOut={unavailable} onPick={stickyPick} visible />}
       </AnimatePresence>
     </div>
   );

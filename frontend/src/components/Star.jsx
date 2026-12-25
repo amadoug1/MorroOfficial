@@ -62,7 +62,14 @@ export function StarPatch({ size = 140, className = "" }) {
   );
 }
 
-/* C1: "Becoming" headline — font-stretch grows 62% → 125% once in view */
+/* Largest font size, up to `max`, at which the longest word still fits across a phone. */
+export function fitSize(text, max, pad = 40) {
+  const longest = Math.max(1, ...String(text || "").split(/\s+/).map((w) => w.length));
+  return `min(${max}, calc((100vw - ${pad}px) / ${(longest * 0.92).toFixed(2)}))`;
+}
+
+/* C1: "Becoming" headline — font-stretch grows 62% → 125% once in view.
+   An invisible copy in the final style holds the space, so the page doesn't jump while it grows. */
 export function BecomingHeadline({ as: Tag = "span", children, className = "", style = {}, delay = 0, playOnLoad = false, nowrap = false }) {
   const reduced = useReducedMotion();
   if (reduced) {
@@ -72,19 +79,24 @@ export function BecomingHeadline({ as: Tag = "span", children, className = "", s
       </Tag>
     );
   }
+  const grown = { fontStretch: "125%", fontWeight: 800, letterSpacing: "-0.015em" };
+  const cell = { gridArea: "1 / 1", minWidth: 0 };
   return (
-    <motion.span
-      data-testid="becoming-headline"
+    <span
       className={`font-display ${className}`}
-      style={{ display: Tag === "span" ? "inline-block" : "block", whiteSpace: nowrap ? "nowrap" : undefined, ...style }}
-      initial={{ fontStretch: "62%", fontWeight: 300, letterSpacing: "0.02em", opacity: 0 }}
-      whileInView={{ fontStretch: "125%", fontWeight: 800, letterSpacing: "-0.015em", opacity: 1 }}
-      viewport={playOnLoad ? undefined : { once: true, amount: 0.3 }}
-      {...(playOnLoad ? { animate: { fontStretch: "125%", fontWeight: 800, letterSpacing: "-0.015em", opacity: 1 }, initial: { fontStretch: "62%", fontWeight: 300, letterSpacing: "0.02em", opacity: 0 } } : {})}
-      transition={{ duration: 1.6, delay, ease: EASE }}
+      style={{ maxWidth: "100%", whiteSpace: nowrap ? "nowrap" : undefined, ...style, display: Tag === "span" ? "inline-grid" : "grid" }}
     >
-      {children}
-    </motion.span>
+      <span aria-hidden style={{ ...cell, ...grown, visibility: "hidden" }}>{children}</span>
+      <motion.span
+        data-testid="becoming-headline"
+        style={cell}
+        initial={{ fontStretch: "62%", fontWeight: 300, letterSpacing: "0.02em", opacity: 0 }}
+        {...(playOnLoad ? { animate: { ...grown, opacity: 1 } } : { whileInView: { ...grown, opacity: 1 }, viewport: { once: true, amount: 0.3 } })}
+        transition={{ duration: 1.6, delay, ease: EASE }}
+      >
+        {children}
+      </motion.span>
+    </span>
   );
 }
 

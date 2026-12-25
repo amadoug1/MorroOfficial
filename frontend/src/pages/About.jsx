@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { BecomingHeadline, FocusImage } from "../components/Star";
+import { BecomingHeadline, FocusImage, fitSize } from "../components/Star";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useStore } from "@/lib/store";
 import { CONTENT_DEFAULTS } from "@/studio/Content";
@@ -19,7 +19,7 @@ export default function About() {
       >
         <p className="t-mono-sm mb-[20px]" style={{ color: "var(--muted)" }}>THE BRAND</p>
         <h1 className="mb-[30px]">
-          <BecomingHeadline style={{ fontSize: "clamp(40px, 6vw, 72px)", lineHeight: 0.95, display: "block" }}>
+          <BecomingHeadline style={{ fontSize: fitSize(c.about_headline, "clamp(40px, 6vw, 72px)"), lineHeight: 0.95, display: "block" }}>
             {c.about_headline}
           </BecomingHeadline>
         </h1>

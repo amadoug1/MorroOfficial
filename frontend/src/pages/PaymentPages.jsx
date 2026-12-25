@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { api, useStore } from "../lib/store";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { setListState } from "@/lib/consent";
-import { StarPatch, BecomingHeadline, useReducedMotion } from "../components/Star";
+import { StarPatch, BecomingHeadline, fitSize, useReducedMotion } from "../components/Star";
 
 /* Order-confirmed wax-seal stamp */
 function SealStamp() {
@@ -75,17 +75,17 @@ export function PaymentSuccess() {
   }, [sessionId]);
 
   return (
-    <div className="px-[20px] text-center" style={{ paddingTop: 140, paddingBottom: 120 }} data-testid="payment-success-page">
+    <div className="px-[20px] text-center" style={{ paddingTop: "clamp(70px, 14vw, 140px)", paddingBottom: "clamp(70px, 12vw, 120px)" }} data-testid="payment-success-page">
       {status === "paid" ? <SealStamp /> : (
         <div className="flex justify-center mb-[40px]"><StarPatch size={120} /></div>
       )}
       <h1 className="mb-[20px]" data-testid="payment-headline">
-        <BecomingHeadline style={{ fontSize: "clamp(32px, 6vw, 64px)", lineHeight: 0.95 }}>
+        <BecomingHeadline style={{ fontSize: fitSize("CONFIRMING", "clamp(32px, 6vw, 64px)"), lineHeight: 0.95 }}>
           {status === "paid" ? "WELCOME TO THE BECOMING." : status === "checking" ? "CONFIRMING YOUR ORDER…" : "ALMOST THERE."}
         </BecomingHeadline>
       </h1>
       {orderNumber && <p className="t-mono-sm mb-[10px]" style={{ color: "var(--muted)" }} data-testid="order-number">ORDER {orderNumber} · SEALED</p>}
-      <p className="t-body-copy mb-[40px]" style={{ color: "var(--muted)", maxWidth: "none", marginLeft: "auto", marginRight: "auto" }} data-testid="payment-status-text">
+      <p className="t-body-copy mb-[40px]" style={{ color: "var(--muted)", maxWidth: "none", marginLeft: "auto", marginRight: "auto", overflowWrap: "anywhere" }} data-testid="payment-status-text">
         {status === "paid"
           ? `Thanks for your order. A confirmation is on its way to ${email || "your inbox"}.`
           : status === "checking"
@@ -100,10 +100,10 @@ export function PaymentSuccess() {
 export function PaymentCancel() {
   usePageTitle("Checkout cancelled");
   return (
-    <div className="px-[20px] text-center" style={{ paddingTop: 140, paddingBottom: 120 }} data-testid="payment-cancel-page">
+    <div className="px-[20px] text-center" style={{ paddingTop: "clamp(70px, 14vw, 140px)", paddingBottom: "clamp(70px, 12vw, 120px)" }} data-testid="payment-cancel-page">
       <div className="flex justify-center mb-[40px]"><StarPatch size={120} /></div>
       <h1 className="mb-[20px]">
-        <BecomingHeadline style={{ fontSize: "clamp(32px, 6vw, 64px)", lineHeight: 0.95 }}>
+        <BecomingHeadline style={{ fontSize: fitSize("CONFIRMING", "clamp(32px, 6vw, 64px)"), lineHeight: 0.95 }}>
           NO RUSH. YOUR BAG IS SAVED.
         </BecomingHeadline>
       </h1>

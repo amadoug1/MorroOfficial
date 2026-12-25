@@ -69,7 +69,7 @@ export default function Account() {
   return (
     <div className="px-[20px] pt-[60px] pb-[80px]" data-testid="account-page">
       <div className="max-w-[400px] mx-auto">
-        <h1 className="font-display mb-[10px]" style={{ fontSize: 32 }}>{step ? "CHECK YOUR EMAIL" : "ACCOUNT"}</h1>
+        <h1 className="font-display mb-[10px]" style={{ fontSize: "min(32px, 8.4vw)", lineHeight: 1.1 }}>{step ? "CHECK YOUR EMAIL" : "ACCOUNT"}</h1>
 
         {!step ? (
           <>

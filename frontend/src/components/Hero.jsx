@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Star, EASE, useReducedMotion } from "./Star";
+import { Star, BecomingHeadline, fitSize, EASE, useReducedMotion } from "./Star";
 import { srcSet } from "@/lib/img";
 import { useStore } from "@/lib/store";
 import { CONTENT_DEFAULTS } from "@/studio/Content";
@@ -16,16 +16,11 @@ export function Hero({ product }) {
       <div className="flex-1 flex flex-col px-[20px] md:px-[50px] py-[50px] md:py-[60px]" style={{ background: "var(--studio)" }}>
         <div className="my-auto">
           <p className="t-mono-sm mb-[20px]" data-testid="hero-tag">{c.hero_tag}</p>
-          <motion.h1
-            data-testid="hero-title"
-            className="font-display"
-            style={{ fontSize: "clamp(64px, 8vw, 116px)", lineHeight: 0.95 }}
-            initial={reduced ? {} : { fontStretch: "62%", fontWeight: 300, letterSpacing: "0.02em", opacity: 0 }}
-            animate={{ fontStretch: "125%", fontWeight: 800, letterSpacing: "-0.015em", opacity: 1 }}
-            transition={{ duration: 1.6, delay: 0.2, ease: EASE }}
-          >
-            {c.hero_title}
-          </motion.h1>
+          <h1 data-testid="hero-title">
+            <BecomingHeadline playOnLoad delay={0.2} style={{ fontSize: fitSize(c.hero_title, "clamp(64px, 8vw, 116px)"), lineHeight: 0.95 }}>
+              {c.hero_title}
+            </BecomingHeadline>
+          </h1>
           <p className="t-body-copy mt-[20px] mb-[30px]">
             {c.hero_body}
           </p>
@@ -43,7 +38,7 @@ export function Hero({ product }) {
           {c.hero_footnote}
         </p>
       </div>
-      <div className="flex-1 overflow-hidden" style={{ background: "var(--flatlay)", height: "clamp(480px, 78vh, 780px)" }}>
+      <div className="hero-photo md:flex-1 overflow-hidden" style={{ background: "var(--flatlay)" }}>
         <motion.img
           src={c.hero_image} srcSet={srcSet(c.hero_image)} sizes="(min-width: 768px) 50vw, 100vw"
           alt={c.hero_title}

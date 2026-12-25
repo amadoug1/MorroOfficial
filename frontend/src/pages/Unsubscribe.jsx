@@ -41,7 +41,7 @@ export default function Unsubscribe() {
   return (
     <div className="px-[20px] md:px-[40px] pt-[40px] pb-[100px]" data-testid="unsubscribe-page">
       <div className="pb-[15px] mb-[40px]" style={{ borderBottom: "1px solid var(--ink)" }}>
-        <h1 className="font-display" style={{ fontSize: 32 }}>PREFERENCES</h1>
+        <h1 className="font-display" style={{ fontSize: "min(32px, 8.4vw)", lineHeight: 1.1 }}>PREFERENCES</h1>
       </div>
       <div className="max-w-[560px]">
         {error && <p className="t-body-copy" data-testid="unsub-error">{error}</p>}

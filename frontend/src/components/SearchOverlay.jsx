@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useStore, api } from "../lib/store";
 import { srcSet } from "@/lib/img";
 import { Price } from "./Sale";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 const RECOMMENDED = [
   ["Shop all", "/shop"],
@@ -12,29 +13,36 @@ const RECOMMENDED = [
 export function SearchOverlay() {
   const { searchOpen, setSearchOpen } = useStore();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
+  const [results, setResults] = useState(null); // null while looking
+
+  const field = useRef(null);
+  useScrollLock(searchOpen);
 
   useEffect(() => {
-    if (!searchOpen) {
+    if (searchOpen) {
+      field.current?.focus({ preventScroll: true });
+    } else {
       setQuery("");
-      setResults([]);
+      setResults(null);
+      field.current?.blur();
     }
   }, [searchOpen]);
 
   useEffect(() => {
     if (!query.trim()) {
-      setResults([]);
-      return;
+      setResults(null);
+      return undefined;
     }
+    let stale = false;
     const t = setTimeout(async () => {
       try {
         const { data } = await api.get("/products", { params: { q: query } });
-        setResults(data);
+        if (!stale) setResults(data);
       } catch {
-        setResults([]);
+        if (!stale) setResults([]);
       }
     }, 200);
-    return () => clearTimeout(t);
+    return () => { stale = true; clearTimeout(t); };
   }, [query]);
 
   const close = () => setSearchOpen(false);
@@ -42,12 +50,8 @@ export function SearchOverlay() {
   return (
     <div
       data-testid="search-overlay"
-      className="fixed top-0 left-0 right-0 z-50 bg-white"
+      className={`drawer-top fixed top-0 left-0 right-0 z-50 bg-white ${searchOpen ? "open" : ""}`}
       style={{
-        transform: searchOpen ? "translateY(0)" : "translateY(-100%)",
-        transition: "transform 300ms ease-in-out",
-        maxHeight: "100vh",
-        overflowY: "auto",
         borderBottom: "1px solid var(--ink)",
       }}
       data-lenis-prevent
@@ -56,14 +60,18 @@ export function SearchOverlay() {
         <div className="flex items-center gap-[15px]" style={{ borderBottom: "1px solid var(--ink)", paddingBottom: 12 }}>
           <input
             data-testid="search-input"
-            autoFocus={searchOpen}
+            ref={field}
+            aria-label="Search the store"
+            enterKeyHint="search"
+            autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
             placeholder="SEARCH"
-            className="flex-1 bg-transparent outline-none font-display"
+            className="flex-1 min-w-0 bg-transparent outline-none font-display"
             style={{ fontSize: 24, letterSpacing: "-0.01em" }}
           />
-          <button data-testid="search-close-button" className="t-mono-sm" style={{ color: "var(--muted)" }} onClick={close}>
+          <button data-testid="search-close-button" className="tap t-mono-sm" style={{ color: "var(--muted)" }} onClick={close}>
             CLOSE
           </button>
         </div>
@@ -71,9 +79,9 @@ export function SearchOverlay() {
         {!query.trim() && (
           <div className="mt-[40px]">
             <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted)" }}>RECOMMENDATIONS</p>
-            <div className="flex flex-col gap-[5px]">
+            <div className="flex flex-col ">
               {RECOMMENDED.map(([label, to]) => (
-                <Link key={label} to={to} data-testid={`search-rec-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="t-mono-md" style={{ lineHeight: "38px", color: "var(--ink)" }} onClick={close}>
+                <Link key={label} to={to} data-testid={`search-rec-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="t-mono-md" style={{ lineHeight: "44px", color: "var(--ink)" }} onClick={close}>
                   {label}
                 </Link>
               ))}
@@ -98,10 +106,10 @@ export function SearchOverlay() {
         {query.trim() && (
           <div className="mt-[40px]">
             <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted)" }} data-testid="search-results-count">
-              {results.length} {results.length === 1 ? "RESULT" : "RESULTS"}
+              {results ? `${results.length} ${results.length === 1 ? "RESULT" : "RESULTS"}` : "SEARCHING…"}
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-[10px] md:gap-[15px]">
-              {results.map((p) => (
+              {(results || []).map((p) => (
                 <Link key={p.id} to={`/product/${p.slug}`} data-testid={`search-result-${p.slug}`} onClick={close}>
                   <div style={{ aspectRatio: "4/5", background: "var(--flatlay)" }}>
                     <img src={p.images[0]} srcSet={srcSet(p.images[0])} sizes="(min-width: 768px) 20vw, 50vw" alt={p.name} className="w-full h-full object-cover" loading="lazy" />

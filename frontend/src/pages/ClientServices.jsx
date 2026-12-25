@@ -40,14 +40,14 @@ export default function ClientServices() {
   return (
     <div className="px-[20px] md:px-[40px] pt-[40px] pb-[80px]" data-testid="client-services-page">
       <div className="pb-[15px] mb-[40px]" style={{ borderBottom: "1px solid var(--ink)" }}>
-        <h1 className="font-display" style={{ fontSize: 32 }}>CLIENT SERVICES</h1>
+        <h1 className="font-display" style={{ fontSize: "min(32px, 8.4vw)", lineHeight: 1.1 }}>CLIENT SERVICES</h1>
       </div>
       <div className="grid md:grid-cols-2 gap-[50px]">
         <div>
           <p className="t-mono-sm mb-[12px]" style={{ color: "var(--muted)" }}>CONTACT US</p>
-          <div className="flex items-center gap-[14px] mb-[25px]" data-testid="contact-email-line">
-            <a href={`mailto:${CONTACT_EMAIL}`} className="t-mono-sm" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{CONTACT_EMAIL}</a>
-            <button type="button" onClick={copy} className="t-mono-xs px-[10px] py-[6px]" style={{ border: "1px solid var(--ink)" }} data-testid="copy-email">
+          <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[10px] mb-[25px]" data-testid="contact-email-line">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="tap t-mono-sm" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{CONTACT_EMAIL}</a>
+            <button type="button" onClick={copy} className="tap t-mono-xs px-[12px] py-[9px]" style={{ border: "1px solid var(--ink)" }} data-testid="copy-email">
               {copied ? "COPIED" : "COPY EMAIL"}
             </button>
           </div>
@@ -55,11 +55,11 @@ export default function ClientServices() {
             <p className="t-mono-sm" data-testid="contact-success">THANK YOU — WE WILL REPLY WITHIN 24 HOURS.</p>
           ) : (
             <form onSubmit={submit} className="flex flex-col gap-[15px]" data-testid="contact-form">
-              <input data-testid="contact-name" required placeholder="NAME" className="t-mono-sm bg-transparent outline-none w-full" style={field}
+              <input data-testid="contact-name" required autoComplete="name" placeholder="NAME" className="t-mono-sm bg-transparent outline-none w-full" style={field}
                 value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <input data-testid="contact-email" required type="email" placeholder="EMAIL ADDRESS" className="t-mono-sm bg-transparent outline-none w-full" style={field}
+              <input data-testid="contact-email" required type="email" autoComplete="email" placeholder="EMAIL ADDRESS" className="t-mono-sm bg-transparent outline-none w-full" style={field}
                 value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              <textarea data-testid="contact-message" required placeholder="MESSAGE" className="t-mono-sm bg-transparent outline-none w-full pt-[15px]" style={{ ...field, height: 140 }}
+              <textarea data-testid="contact-message" required placeholder="MESSAGE" className="t-mono-sm bg-transparent outline-none w-full" style={{ ...field, height: 140, padding: 15, lineHeight: 1.5 }}
                 value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
               {error && <p className="t-mono-xs" data-testid="contact-error">{error}</p>}
               <button data-testid="contact-submit" type="submit" className="btn-primary">
@@ -76,7 +76,7 @@ export default function ClientServices() {
           <div>
             {FAQS.map(([q, a], i) => (
               <div key={i} style={{ borderTop: "1px solid var(--hairline)" }} data-testid={`faq-${i}`}>
-                <button className="w-full flex items-center justify-between py-[15px]" onClick={() => setOpen(open === i ? -1 : i)} data-testid={`faq-toggle-${i}`}>
+                <button className="w-full flex items-center justify-between gap-[14px] py-[15px]" onClick={() => setOpen(open === i ? -1 : i)} data-testid={`faq-toggle-${i}`}>
                   <span className="t-mono-sm text-left">{q}</span>
                   {open === i ? <Minus size={14} strokeWidth={1} /> : <Plus size={14} strokeWidth={1} />}
                 </button>

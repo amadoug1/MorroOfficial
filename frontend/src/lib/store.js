@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -22,6 +22,14 @@ api.interceptors.request.use((config) => {
 
 const StoreContext = createContext(null);
 
+const MOST = 10; // the server takes up to 10 of one size
+/** How many of this bag line can be bought right now. */
+export const lineLimit = (l) => Math.min(MOST, l.max ?? MOST);
+const stockOf = (p, size) => {
+  if (p.sold_out) return 0;
+  return p.stock && Object.keys(p.stock).length ? Number(p.stock[size]) || 0 : MOST;
+};
+
 /** GET that keeps trying after a dropped connection, so prices never get stuck. Returns a cancel function. */
 export function getFresh(url, config, onData, onFail) {
   let stopped = false;
@@ -40,7 +48,8 @@ export function getFresh(url, config, onData, onFail) {
 export function StoreProvider({ children }) {
   const [cart, setCart] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("morro_cart") || "[]");
+      const saved = JSON.parse(localStorage.getItem("morro_cart") || "[]");
+      return saved.map((l) => ({ ...l, qty: Math.min(MOST, l.qty) }));
     } catch {
       return [];
     }
@@ -82,7 +91,8 @@ export function StoreProvider({ children }) {
     return () => clearTimeout(t);
   }, [sale, refreshSettings]);
 
-  // Bags are kept in the browser, so bring saved prices up to date on load and when a sale starts or ends.
+  // Bags are kept in the browser, so bring saved prices and stock up to date on load, when the bag
+  // is opened, and when a sale starts or ends.
   const settingsReady = !!settings;
   const hasCart = cart.length > 0;
   useEffect(() => {
@@ -91,10 +101,10 @@ export function StoreProvider({ children }) {
       const bySlug = Object.fromEntries(data.map((p) => [p.slug, p]));
       setCart((prev) => prev.map((l) => {
         const p = bySlug[l.product_id];
-        return p ? { ...l, price: p.price, compare_at: p.compare_at || null } : l;
+        return p ? { ...l, price: p.price, compare_at: p.compare_at || null, max: stockOf(p, l.size) } : l;
       }));
     });
-  }, [settingsReady, hasCart, saleKey]);
+  }, [settingsReady, hasCart, saleKey, cartOpen]);
 
   // Keep every open tab in sync: re-check on load, when the tab regains focus, and every minute,
   // so visitors flip to/from the countdown without reloading when Drop Mode changes.
@@ -125,19 +135,28 @@ export function StoreProvider({ children }) {
   const dropLive = !!settings?.drop_mode;
   const siteLocked = dropLive && !(settings?.access === "unlocked" || (isAdmin && adminPreview));
 
+  const flying = useRef(null);
+  const closePanels = useCallback(() => {
+    clearTimeout(flying.current);
+    setCartOpen(false);
+    setMenuOpen(false);
+    setSearchOpen(false);
+  }, []);
+
   const addToCart = useCallback((item, flyRect = null) => {
     setCart((prev) => {
       const idx = prev.findIndex((l) => l.product_id === item.product_id && l.size === item.size && l.color === item.color);
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = { ...next[idx], price: item.price, compare_at: item.compare_at || null, qty: Math.min(10, next[idx].qty + item.qty) };
+        next[idx] = { ...next[idx], price: item.price, compare_at: item.compare_at || null, qty: Math.max(next[idx].qty, Math.min(lineLimit(next[idx]), next[idx].qty + item.qty)) };
         return next;
       }
       return [...prev, item];
     });
     if (flyRect) {
       window.dispatchEvent(new CustomEvent("morro:fly", { detail: { rect: flyRect, img: item.image } }));
-      setTimeout(() => setCartOpen(true), 750);
+      clearTimeout(flying.current);
+      flying.current = setTimeout(() => setCartOpen(true), 750);
     } else {
       setCartOpen(true);
     }
@@ -146,7 +165,7 @@ export function StoreProvider({ children }) {
   const updateQty = useCallback((index, delta) => {
     setCart((prev) =>
       prev
-        .map((l, i) => (i === index ? { ...l, qty: l.qty + delta } : l))
+        .map((l, i) => (i !== index || (delta > 0 && l.qty >= lineLimit(l)) ? l : { ...l, qty: l.qty + delta }))
         .filter((l) => l.qty > 0)
     );
   }, []);
@@ -166,7 +185,7 @@ export function StoreProvider({ children }) {
       value={{
         cart, addToCart, updateQty, removeLine, clearCart, cartCount, subtotal, savings, sale, saleKey,
         cartOpen, setCartOpen, menuOpen, setMenuOpen,
-        searchOpen, setSearchOpen, regionOpen, setRegionOpen, region, setRegion,
+        searchOpen, setSearchOpen, closePanels, regionOpen, setRegionOpen, region, setRegion,
         settings, setSettings, refreshSettings, siteLocked, dropLive, isAdmin, adminPreview, setAdminPreview,
       }}
     >

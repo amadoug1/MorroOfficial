@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Star, EASE, useReducedMotion } from "./Star";
 import { Wordmark } from "./Logo";
+import { useScrollLock } from "@/lib/useScrollLock";
 
 export function Intro() {
   const [show, setShow] = useState(() => {
@@ -13,6 +14,7 @@ export function Intro() {
   });
   const reduced = useReducedMotion();
   const [typed, setTyped] = useState("");
+  useScrollLock(show && !reduced); // the page waits at the top
 
   useEffect(() => {
     if (!show) return;
@@ -57,7 +59,7 @@ export function Intro() {
         <motion.div
           data-testid="intro-overlay"
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center"
-          style={{ background: "var(--black)", color: "var(--paper)", cursor: "pointer" }}
+          style={{ background: "var(--black)", color: "var(--paper)", cursor: "pointer", touchAction: "none" }}
           initial={{ y: 0 }}
           exit={{ y: "-100%" }}
           transition={{ duration: 0.8, ease: EASE }}

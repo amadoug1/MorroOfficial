@@ -25,21 +25,21 @@ export function Footer() {
     <>
     <PatchSignoff />
     <footer data-testid="footer" style={{ background: "var(--black)", color: "var(--paper)" }}>
-      <div className="px-[20px] md:px-[40px] pt-[60px] pb-[30px]">
+      <div className="footer-pad px-[20px] md:px-[40px] pt-[60px]">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-[50px] mb-[60px]">
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-[40px] max-w-[900px]">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-[30px] gap-y-[34px] md:gap-[40px] max-w-[900px]">
           {COLUMNS.map(([title, links]) => (
             <div key={title}>
-              <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted-dark)" }}>{title}</p>
-              <ul className="flex flex-col" style={{ gap: 12 }}>
+              <p className="t-mono-xs mb-[8px] md:mb-[20px]" style={{ color: "var(--muted-dark)" }}>{title}</p>
+              <ul className="flex flex-col md:gap-[12px]">
                 {links.map(([label, to]) => (
                   <li key={label}>
                     {to.startsWith("http") ? (
-                      <a href={to} target="_blank" rel="noopener noreferrer" data-testid={`footer-link-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="t-mono-sm" style={{ color: "var(--paper)" }}>
+                      <a href={to} target="_blank" rel="noopener noreferrer" data-testid={`footer-link-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="t-mono-sm block py-[12px] md:py-0" style={{ color: "var(--paper)" }}>
                         <Scramble text={label} />
                       </a>
                     ) : (
-                      <Link to={to} data-testid={`footer-link-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="t-mono-sm" style={{ color: "var(--paper)" }}>
+                      <Link to={to} data-testid={`footer-link-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="t-mono-sm block py-[12px] md:py-0" style={{ color: "var(--paper)" }}>
                         <Scramble text={label} />
                       </Link>
                     )}
@@ -68,11 +68,11 @@ export function Footer() {
           <LiveClock className="t-mono-xs" style={{ color: "#8F8F8F" }} />
           <p data-testid="region-note" className="t-mono-xs" style={{ color: "#8F8F8F" }}>SHIPPING ACROSS THE US · PRICES IN USD</p>
           <p className="t-mono-xs" style={{ color: "#8F8F8F" }}>
-            <Link to="/privacy" data-testid="footer-link-privacy" style={{ color: "#8F8F8F" }}>PRIVACY</Link>
-            {" · "}
-            <Link to="/returns" data-testid="footer-link-terms" style={{ color: "#8F8F8F" }}>RETURNS</Link>
-            {" · "}
-            <Link to="/account" data-testid="footer-link-staff" style={{ color: "#8F8F8F" }}>STAFF</Link>
+            <Link to="/privacy" data-testid="footer-link-privacy" className="tap" style={{ color: "#8F8F8F" }}>PRIVACY</Link>
+            <span className="mx-[8px] md:mx-[4px]">·</span>
+            <Link to="/returns" data-testid="footer-link-terms" className="tap" style={{ color: "#8F8F8F" }}>RETURNS</Link>
+            <span className="mx-[8px] md:mx-[4px]">·</span>
+            <Link to="/account" data-testid="footer-link-staff" className="tap" style={{ color: "#8F8F8F" }}>STAFF</Link>
           </p>
         </div>
       </div>

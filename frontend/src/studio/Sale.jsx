@@ -101,7 +101,7 @@ export default function Sale({ settings, onSettings }) {
   return (
     <div data-testid="studio-sale">
       <Title>SALE</Title>
-      <div className="grid lg:grid-cols-[minmax(0,640px)_minmax(240px,320px)] gap-[40px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,640px)_minmax(240px,320px)] gap-[40px]">
         <form onSubmit={save} className="flex flex-col gap-[20px] min-w-0">
           <p data-testid="sale-status" className="t-mono-xs py-[12px] px-[14px]"
             style={{ background: sale?.status === "live" ? "var(--ink)" : "var(--studio)", color: sale?.status === "live" ? "white" : "var(--ink)", lineHeight: 1.7 }}>{statusText(sale)}</p>
@@ -109,14 +109,14 @@ export default function Sale({ settings, onSettings }) {
           {sale && sale.status !== "scheduled" && (
             <div>
               {!active && <Label>LAST SALE: {sale.name.toUpperCase()}</Label>}
-              <div className="grid grid-cols-3 gap-[10px]" data-testid="sale-summary">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-[10px] [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1" data-testid="sale-summary">
                 <Stat label="ORDERS" value={summary.orders} /><Stat label="ITEMS SOLD" value={summary.items} /><Stat label="SALES" value={money(summary.sales)} />
               </div>
             </div>
           )}
           <div><Label hint="shown big on the homepage">SALE NAME</Label>
             <input data-testid="sale-name" required maxLength={40} className="t-mono-sm outline-none" style={field} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="3 DAY SALE" /></div>
-          <div className="grid md:grid-cols-2 gap-[14px]">
+          <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 gap-[14px]">
             <div><Label hint="New York time">STARTS</Label>
               <input data-testid="sale-starts" required type="datetime-local" className="t-mono-sm outline-none" style={field} value={form.starts_local} onChange={(e) => set("starts_local", e.target.value)} /></div>
             <div><Label hint="New York time">ENDS</Label>
@@ -155,8 +155,8 @@ export default function Sale({ settings, onSettings }) {
           {msg && <p className="t-mono-xs" role="status" data-testid="sale-msg">{msg}</p>}
           <div className="flex flex-wrap items-center gap-[18px]">
             <button type="submit" data-testid="sale-save" className="btn-primary" style={{ height: 50, padding: "0 34px" }} disabled={busy}>{busy ? "SAVING…" : active ? "SAVE CHANGES" : "SAVE SALE"}</button>
-            {active && <button type="button" data-testid="sale-end" className="t-mono-xs" style={{ textDecoration: "underline" }} disabled={busy} onClick={end}>{sale.status === "live" ? "END SALE NOW" : "CANCEL SALE"}</button>}
-            <a href="/" target="_blank" rel="noreferrer" className="t-mono-xs ml-auto" style={{ textDecoration: "underline" }}>VIEW SITE ↗</a>
+            {active && <button type="button" data-testid="sale-end" className="tap t-mono-xs" style={{ textDecoration: "underline" }} disabled={busy} onClick={end}>{sale.status === "live" ? "END SALE NOW" : "CANCEL SALE"}</button>}
+            <a href="/" target="_blank" rel="noreferrer" className="tap t-mono-xs ml-auto" style={{ textDecoration: "underline" }}>VIEW SITE ↗</a>
           </div>
         </form>
         <Preview form={form} products={products} />

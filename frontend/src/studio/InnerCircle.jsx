@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/store";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { Title, Stat, Toggle, Notice, PhotoField, field, errText } from "./ui";
 
 // Shows whether drop texts can go out yet, and nudges pending numbers to confirm once they can.
@@ -61,7 +62,7 @@ function PopupSettings({ settings, onSaved }) {
         <p className="t-mono-xs" style={{ color: "var(--muted)", lineHeight: 1.7 }}>
           IT ALSO OPENS WHEN SOMEONE SCROLLS HALFWAY DOWN A PAGE, OR MOVES TO LEAVE ON DESKTOP. EACH VISITOR SEES IT ONCE PER VISIT, AND NOT AGAIN FOR 14 DAYS IF THEY CLOSE IT. PEOPLE ALREADY ON THE LIST NEVER SEE IT.
         </p>
-        <div className="flex items-center gap-[20px] mt-[10px]">
+        <div className="flex flex-wrap items-center gap-[20px] mt-[10px]">
           <button className="btn-primary" style={{ height: 48, padding: "0 28px" }} onClick={save} data-testid="popup-save">SAVE POPUP</button>
           <a href="/?popup=1" target="_blank" rel="noreferrer" className="t-mono-xs" style={{ textDecoration: "underline" }}>PREVIEW ON THE SITE ↗</a>
           {msg && <span className="t-mono-xs">{msg}</span>}
@@ -77,6 +78,7 @@ function SubscribersPanel({ settings, onSaved, go }) {
   const [channel, setChannel] = useState("");
   const [page, setPage] = useState(1);
   const [log, setLog] = useState(null);
+  useScrollLock(!!log);
   const [showPopup, setShowPopup] = useState(false);
 
   const load = useCallback(async () => {
@@ -117,7 +119,7 @@ function SubscribersPanel({ settings, onSaved, go }) {
 
   return (
     <div data-testid="subscribers-panel">
-      <Title action={<button type="button" className="btn-primary" style={{ height: 42, padding: "0 20px", fontSize: 12 }} onClick={() => go("send")}>SEND A DROP →</button>}>INNER CIRCLE</Title>
+      <Title action={<button type="button" className="btn-primary shrink-0 whitespace-nowrap" style={{ height: 42, padding: "0 20px", fontSize: 12 }} onClick={() => go("send")}>SEND A DROP →</button>}>INNER CIRCLE</Title>
       <TextsStatus />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-[10px] mb-[20px]">
         <Stat label="EMAIL SUBSCRIBERS" value={st.email ?? "—"} />
@@ -131,19 +133,19 @@ function SubscribersPanel({ settings, onSaved, go }) {
         </p>
       )}
 
-      <button className="t-mono-sm mb-[20px]" style={{ textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => setShowPopup((v) => !v)} data-testid="popup-settings-toggle">
+      <button className="tap t-mono-sm mb-[20px]" style={{ textDecoration: "underline", textUnderlineOffset: 3 }} onClick={() => setShowPopup((v) => !v)} data-testid="popup-settings-toggle">
         {showPopup ? "− HIDE POPUP SETTINGS" : "+ EDIT SIGNUP POPUP"}
       </button>
       {showPopup && <div className="mb-[40px]"><PopupSettings settings={settings} onSaved={onSaved} /></div>}
 
       <div className="flex flex-col md:flex-row md:items-center gap-[15px] mb-[15px]">
-        <input className="t-mono-sm outline-none flex-1" style={field} placeholder="SEARCH EMAIL OR PHONE" value={q}
+        <input className="t-mono-sm outline-none shrink-0 md:shrink md:flex-1" style={field} placeholder="SEARCH EMAIL OR PHONE" value={q}
           onChange={(e) => { setQ(e.target.value); setPage(1); }} data-testid="subscriber-search" />
         <button className="btn-secondary" style={{ height: 52, padding: "0 22px", fontSize: 12 }} onClick={exportCsv} data-testid="subscriber-export">EXPORT CSV</button>
       </div>
-      <div className="flex flex-wrap gap-[18px] mb-[20px]">
+      <div className="flex flex-wrap items-center gap-x-[18px] md:gap-y-[18px] mb-[12px] md:mb-[20px]">
         {filters.map(([v, label]) => (
-          <button key={v} className="t-mono-xs" style={{ color: channel === v ? "var(--ink)" : "var(--muted)", textDecoration: channel === v ? "underline" : "none", textUnderlineOffset: 3 }}
+          <button key={v} className="t-mono-xs py-[13px] md:py-0" style={{ color: channel === v ? "var(--ink)" : "var(--muted)", textDecoration: channel === v ? "underline" : "none", textUnderlineOffset: 3 }}
             onClick={() => { setChannel(v); setPage(1); }}>{label}</button>
         ))}
         <span className="t-mono-xs ml-auto" style={{ color: "var(--muted)" }}>{data ? `${data.total} PEOPLE` : ""}</span>
@@ -168,25 +170,27 @@ function SubscribersPanel({ settings, onSaved, go }) {
                 s.utm?.utm_source ? `VIA ${s.utm.utm_source.toUpperCase()}` : ""].filter(Boolean).join(" · ")}
             </p>
           </div>
+          <div className="flex items-center gap-[22px] md:gap-[15px]">
           <span className="t-mono-xs shrink-0" style={{ color: "var(--muted)" }}>{new Date(s.created_at).toLocaleDateString()}</span>
-          <button className="t-mono-xs shrink-0 text-left" onClick={() => openLog(s)}>CONSENT</button>
-          <button className="t-mono-xs shrink-0 text-left" style={{ color: "var(--muted)" }} onClick={() => remove(s)}>DELETE</button>
+          <button className="tap t-mono-xs shrink-0 text-left py-[8px] md:py-0" onClick={() => openLog(s)}>CONSENT</button>
+          <button className="tap t-mono-xs shrink-0 text-left py-[8px] md:py-0" style={{ color: "var(--muted)" }} onClick={() => remove(s)}>DELETE</button>
+          </div>
         </div>
       ))}
       {pages > 1 && (
         <div className="flex items-center gap-[20px] mt-[20px]">
-          <button className="t-mono-xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← PREV</button>
+          <button className="tap t-mono-xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>← PREV</button>
           <span className="t-mono-xs" style={{ color: "var(--muted)" }}>PAGE {page} / {pages}</span>
-          <button className="t-mono-xs" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>NEXT →</button>
+          <button className="tap t-mono-xs" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>NEXT →</button>
         </div>
       )}
 
       {log && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center p-[20px]" style={{ background: "rgba(0,0,0,.5)" }} onClick={() => setLog(null)}>
-          <div className="w-full max-w-[620px] max-h-[80vh] overflow-y-auto p-[28px]" style={{ background: "var(--paper)" }} onClick={(e) => e.stopPropagation()} data-testid="consent-log">
+          <div className="w-full max-w-[620px] max-h-[80dvh] overflow-y-auto overscroll-contain p-[20px] md:p-[28px]" style={{ background: "var(--paper)", overflowWrap: "anywhere" }} onClick={(e) => e.stopPropagation()} data-lenis-prevent data-testid="consent-log">
             <div className="flex justify-between items-baseline mb-[20px]">
               <p className="font-display" style={{ fontSize: 20 }}>CONSENT RECORD</p>
-              <button className="t-mono-xs" onClick={() => setLog(null)}>CLOSE</button>
+              <button className="tap t-mono-xs" onClick={() => setLog(null)}>CLOSE</button>
             </div>
             <p className="t-mono-xs mb-[20px]" style={{ color: "var(--muted)" }}>{log.email}</p>
             {log.consents.map((c, i) => (

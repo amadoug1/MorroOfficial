@@ -22,6 +22,11 @@ function displayDate(iso) {
   return `${wd} ${dd} ${mon} / ${time} ${zone}`;
 }
 
+// On phones each number carries its own label; on desktop the row header does it.
+function ShipField({ label, children }) {
+  return <div className="min-w-0"><p className="md:hidden t-mono-xs mb-[5px]" style={{ color: "var(--muted)" }}>{label}</p>{children}</div>;
+}
+
 export default function DropMode({ settings, onSettings }) {
   const [form, setForm] = useState(settings);
   const [msg, setMsg] = useState("");
@@ -76,10 +81,10 @@ export default function DropMode({ settings, onSettings }) {
       {msg && <p className="t-mono-xs mt-[8px]" data-testid="dm-switch-msg">{msg}</p>}
 
       <div className="flex flex-col gap-[18px] mt-[26px]">
-        <div className="grid md:grid-cols-[1fr_1.3fr] gap-[14px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[1fr_1.3fr] gap-[14px]">
           <div><Label>DROP NAME</Label>
             <input data-testid="dm-drop-label" className="t-mono-sm outline-none" style={field} value={form.drop_label || ""} onChange={(e) => set("drop_label", e.target.value)} placeholder="DROP 02" /></div>
-          <div><Label hint="your computer's time zone">STORE OPENS AT</Label>
+          <div><Label hint="your time zone">STORE OPENS AT</Label>
             <input data-testid="dm-drop-at" type="datetime-local" className="t-mono-sm outline-none" style={field} value={toLocalInput(form.drop_at)}
               onChange={(e) => {
                 const iso = e.target.value ? new Date(e.target.value).toISOString() : "";
@@ -93,24 +98,24 @@ export default function DropMode({ settings, onSettings }) {
           <input data-testid="dm-password" className="t-mono-sm outline-none" style={field} value={form.drop_password || ""} onChange={(e) => set("drop_password", e.target.value)} placeholder="NONE" /></div>
         <div>
           <Label hint="what customers choose from at checkout">SHIPPING OPTIONS</Label>
-          <div className="grid grid-cols-[1fr_90px_60px_60px_28px] gap-[8px] t-mono-xs mb-[6px]" style={{ color: "var(--muted)" }}>
+          <div className="hidden md:grid grid-cols-[1fr_90px_60px_60px_28px] gap-[8px] t-mono-xs mb-[6px]" style={{ color: "var(--muted)" }}>
             <span>NAME</span><span>PRICE $</span><span>MIN DAYS</span><span>MAX DAYS</span><span />
           </div>
           {(form.shipping_options || []).map((o, i) => {
             const upd = (k, v) => set("shipping_options", form.shipping_options.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
             const num = (v, f) => (v === "" ? null : f(v));
             return (
-              <div key={i} className="grid grid-cols-[1fr_90px_60px_60px_28px] gap-[8px] mb-[8px]">
-                <input className="t-mono-sm outline-none" style={field} value={o.name || ""} onChange={(e) => upd("name", e.target.value)} aria-label="Shipping name" />
-                <input type="number" step="0.01" min="0" className="t-mono-sm outline-none" style={field} value={o.amount ?? ""} onChange={(e) => upd("amount", num(e.target.value, parseFloat))} aria-label="Price" />
-                <input type="number" min="1" className="t-mono-sm outline-none" style={field} value={o.min_days ?? ""} onChange={(e) => upd("min_days", num(e.target.value, (v) => parseInt(v, 10)))} aria-label="Minimum business days" />
-                <input type="number" min="1" className="t-mono-sm outline-none" style={field} value={o.max_days ?? ""} onChange={(e) => upd("max_days", num(e.target.value, (v) => parseInt(v, 10)))} aria-label="Maximum business days" />
-                <button type="button" className="t-mono-sm" aria-label="Remove option" onClick={() => set("shipping_options", form.shipping_options.filter((_, j) => j !== i))}>×</button>
+              <div key={i} className="grid grid-cols-[1.3fr_1fr_1fr_36px] md:grid-cols-[1fr_90px_60px_60px_28px] items-end gap-[8px] mb-[22px] md:mb-[8px]">
+                <input className="t-mono-sm outline-none col-span-4 md:col-span-1" style={field} value={o.name || ""} onChange={(e) => upd("name", e.target.value)} aria-label="Shipping name" />
+                <ShipField label="PRICE $"><input type="number" step="0.01" min="0" className="t-mono-sm outline-none" style={field} value={o.amount ?? ""} onChange={(e) => upd("amount", num(e.target.value, parseFloat))} aria-label="Price" /></ShipField>
+                <ShipField label="MIN DAYS"><input type="number" min="1" className="t-mono-sm outline-none" style={field} value={o.min_days ?? ""} onChange={(e) => upd("min_days", num(e.target.value, (v) => parseInt(v, 10)))} aria-label="Minimum business days" /></ShipField>
+                <ShipField label="MAX DAYS"><input type="number" min="1" className="t-mono-sm outline-none" style={field} value={o.max_days ?? ""} onChange={(e) => upd("max_days", num(e.target.value, (v) => parseInt(v, 10)))} aria-label="Maximum business days" /></ShipField>
+                <button type="button" className="t-mono-sm" style={{ height: 48 }} aria-label="Remove option" onClick={() => set("shipping_options", form.shipping_options.filter((_, j) => j !== i))}>×</button>
               </div>
             );
           })}
           {(form.shipping_options || []).length < 5 && (
-            <button type="button" className="t-mono-xs mt-[4px]" style={{ textDecoration: "underline" }}
+            <button type="button" className="tap t-mono-xs mt-[4px]" style={{ textDecoration: "underline" }}
               onClick={() => set("shipping_options", [...(form.shipping_options || []), { name: "", amount: 8.99, min_days: null, max_days: null }])}>+ ADD OPTION</button>
           )}
           <p className="t-mono-xs mt-[8px]" style={{ color: "var(--muted)" }}>DAYS ARE BUSINESS DAYS, SHOWN AT CHECKOUT. NO OPTIONS = FREE SHIPPING.</p>
@@ -120,7 +125,7 @@ export default function DropMode({ settings, onSettings }) {
         {[0, 1, 2, 3].map((i) => {
           const t = (form.teasers || [])[i] || { number: `00${i + 1}`, label: "", image: "" };
           return (
-            <div key={i} className="grid md:grid-cols-[1fr_1.4fr] gap-[14px] items-start pb-[14px]" style={{ borderBottom: "1px solid var(--hairline)" }}>
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[1fr_1.4fr] gap-[14px] items-start pb-[14px]" style={{ borderBottom: "1px solid var(--hairline)" }}>
               <div className="grid grid-cols-[70px_1fr] gap-[8px]">
                 <input data-testid={`dm-teaser-number-${i}`} aria-label="Tile number" className="t-mono-sm outline-none" style={field} value={t.number} onChange={(e) => setTeaser(i, "number", e.target.value)} />
                 <input data-testid={`dm-teaser-label-${i}`} aria-label="Tile label" className="t-mono-sm outline-none" style={field} value={t.label} placeholder="SOON / CLASSIFIED" onChange={(e) => setTeaser(i, "label", e.target.value)} />
@@ -130,10 +135,10 @@ export default function DropMode({ settings, onSettings }) {
           );
         })}
 
-        <div className="flex items-center gap-[16px] mt-[6px]">
+        <div className="flex flex-wrap items-center gap-[16px] mt-[6px]">
           <button data-testid="dm-save" type="button" className="btn-primary" style={{ height: 50, padding: "0 34px" }} onClick={save}>SAVE</button>
           {saveMsg && <span className="t-mono-xs" data-testid="dm-save-msg">{saveMsg}</span>}
-          <a href="/" target="_blank" rel="noreferrer" className="t-mono-xs ml-auto" style={{ textDecoration: "underline" }}>PREVIEW THE COUNTDOWN ↗</a>
+          <a href="/" target="_blank" rel="noreferrer" className="tap t-mono-xs ml-auto" style={{ textDecoration: "underline" }}>PREVIEW THE COUNTDOWN ↗</a>
         </div>
       </div>
     </div>

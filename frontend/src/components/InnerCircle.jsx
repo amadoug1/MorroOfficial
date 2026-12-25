@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { srcSet } from "@/lib/img";
+import { useScrollLock } from "@/lib/useScrollLock";
 import { EASE, Star, useReducedMotion } from "./Star";
 import {
   EMAIL_CONSENT, SMS_CONSENT, errorText, formatPhone, listState, setListState,
@@ -63,13 +64,30 @@ export function InnerCircle() {
     };
   }, [cfg.enabled, cfg.delay_seconds, quiet, isAdmin, forced]);
 
-  // Never interrupt the bag, menu or search; wait until they're closed.
+  // Someone filling in a field is left alone, with a few seconds after to finish sending it.
+  const [typing, setTyping] = useState(false);
   useEffect(() => {
-    if (want && !open && !cartOpen && !menuOpen && !searchOpen && (forced || !quiet)) {
+    let done;
+    const inField = (e) => e.target.matches?.("input:not([type=checkbox]), textarea, select");
+    const enter = (e) => { if (inField(e)) { clearTimeout(done); setTyping(true); } };
+    const leave = (e) => { if (inField(e)) { clearTimeout(done); done = setTimeout(() => setTyping(false), 4000); } };
+    document.addEventListener("focusin", enter);
+    document.addEventListener("focusout", leave);
+    return () => {
+      clearTimeout(done);
+      document.removeEventListener("focusin", enter);
+      document.removeEventListener("focusout", leave);
+    };
+  }, []);
+
+  // Never interrupt the bag, menu or search; wait until they're closed. They may have joined
+  // through another form while we waited, so check again before asking.
+  useEffect(() => {
+    if (want && !open && !cartOpen && !menuOpen && !searchOpen && (forced || (!quiet && !typing && shouldOffer(isAdmin)))) {
       setOpen(true);
       try { sessionStorage.setItem(SHOWN_KEY, "1"); } catch { /* storage unavailable */ }
     }
-  }, [want, open, cartOpen, menuOpen, searchOpen, quiet, forced]);
+  }, [want, open, cartOpen, menuOpen, searchOpen, quiet, forced, typing, isAdmin]);
 
   const close = useCallback((subscribed) => {
     setOpen(false);
@@ -98,13 +116,14 @@ function Sheet({ cfg, onClose }) {
   const lastFocus = useRef(null);
   const subscribedRef = useRef(false);
 
-  // Lock the page behind, focus the field, close on Escape, keep Tab inside the sheet.
+  useScrollLock(true);
+
+  // Focus the field, close on Escape, keep Tab inside the sheet. On a touch screen the sheet
+  // itself takes focus, so the keyboard doesn't jump up over it uninvited.
   useEffect(() => {
     lastFocus.current = document.activeElement;
-    window.__lenis?.stop?.();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const t = setTimeout(() => firstField.current?.focus(), 350);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const t = setTimeout(() => (touch ? dialogRef : firstField).current?.focus({ preventScroll: true }), 350);
     const onKey = (e) => {
       if (e.key === "Escape") onClose(subscribedRef.current);
       if (e.key !== "Tab" || !dialogRef.current) return;
@@ -119,14 +138,14 @@ function Sheet({ cfg, onClose }) {
     return () => {
       clearTimeout(t);
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-      window.__lenis?.start?.();
-      lastFocus.current?.focus?.();
+      lastFocus.current?.focus?.({ preventScroll: true });
     };
   }, [onClose]);
 
   useEffect(() => {
-    if (step !== "email") setTimeout(() => firstField.current?.focus(), 50);
+    if (step === "email") return;
+    if (dialogRef.current) dialogRef.current.scrollTop = 0;
+    setTimeout(() => firstField.current?.focus({ preventScroll: true }), 50);
   }, [step]);
 
   const submitEmail = async (e) => {
@@ -176,11 +195,12 @@ function Sheet({ cfg, onClose }) {
     >
       <motion.div
         ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="ic-title"
-        className="relative w-full md:max-w-[820px] grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] overflow-y-auto"
-        style={{ background: "var(--paper)", color: "var(--ink)", maxHeight: "92vh" }}
+        className="ic-sheet relative w-full md:max-w-[820px] grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] overflow-y-auto sheet-max outline-none"
+        style={{ background: "var(--paper)", color: "var(--ink)", paddingBottom: "env(safe-area-inset-bottom)" }}
         {...(fade || {
           initial: { y: 40, opacity: 0 },
           animate: { y: 0, opacity: 1 },
@@ -188,7 +208,7 @@ function Sheet({ cfg, onClose }) {
         })}
         transition={{ duration: 0.5, ease: EASE }}
       >
-        <div className="relative hidden md:block" style={{ background: "var(--black)", minHeight: 520 }}>
+        <div className="ic-photo relative hidden md:block" style={{ background: "var(--black)", minHeight: 520 }}>
           <img src={img} srcSet={srcSet(img)} sizes="400px" alt="" className="absolute inset-0 w-full h-full object-cover" />
           <span className="t-mono-xs absolute left-[16px] bottom-[16px] flex items-center gap-[8px] px-[10px] py-[7px]" style={{ color: "#fff", background: "rgba(10,10,10,0.72)" }}>
             <Star size={12} /> MORRO · THE ART OF BECOMING
@@ -200,7 +220,7 @@ function Sheet({ cfg, onClose }) {
             <span className="t-mono-xs" style={{ color: "var(--muted)" }} data-testid="ic-step">
               {step === "email" ? "STEP 1 / 2" : step === "sms" ? "STEP 2 / 2" : "WELCOME"}
             </span>
-            <button aria-label="Close" data-testid="ic-close" onClick={() => onClose(subscribedRef.current)} className="p-[6px] -m-[6px]">
+            <button aria-label="Close" data-testid="ic-close" onClick={() => onClose(subscribedRef.current)} className="tap p-[6px] -m-[6px]">
               <X size={18} strokeWidth={1.25} />
             </button>
           </div>
@@ -211,7 +231,7 @@ function Sheet({ cfg, onClose }) {
 
           {step === "email" && (
             <form onSubmit={submitEmail} noValidate className="flex flex-col flex-1" data-testid="ic-email-form">
-              <h2 id="ic-title" className="font-display" style={{ fontSize: "clamp(34px, 5vw, 48px)", lineHeight: 0.92, fontWeight: 800, letterSpacing: "-0.01em" }}>
+              <h2 id="ic-title" className="font-display" style={{ fontSize: "clamp(28px, min(9vw, max(34px, 5vw)), 48px)", lineHeight: 0.92, fontWeight: 800, letterSpacing: "-0.01em", overflowWrap: "anywhere" }}>
                 {cfg.headline || "JOIN THE INNER CIRCLE"}
               </h2>
               <p className="t-body-copy mt-[16px] mb-[26px]" style={{ maxWidth: 360 }}>{cfg.body}</p>
@@ -227,12 +247,12 @@ function Sheet({ cfg, onClose }) {
               <button type="submit" disabled={busy} className="btn-primary w-full mt-[10px]" style={{ height: 54 }} data-testid="ic-submit-email">
                 {busy ? "ONE SECOND…" : `${cfg.button || "JOIN"} →`}
               </button>
-              <button type="button" className="t-mono-xs mt-[12px] self-center" data-testid="ic-already"
-                style={{ color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}
+              <button type="button" className="t-mono-xs mt-[2px] py-[14px] self-center" data-testid="ic-already"
+                style={{ textWrap: "balance", color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}
                 onClick={() => { setListState({ email: true }); onClose(true); }}>
                 ALREADY ON THE LIST? DON'T SHOW THIS AGAIN
               </button>
-              <p id="ic-error" role="alert" className="t-mono-xs mt-[10px] min-h-[16px]">{error}</p>
+              <p id="ic-error" role="alert" className="t-mono-xs min-h-[16px] text-center md:text-left">{error}</p>
               <p className="mt-auto pt-[18px]" style={{ fontSize: 11, lineHeight: 1.6, color: "var(--muted)" }}>
                 {EMAIL_CONSENT} See our <Link to="/privacy" onClick={() => onClose(false)} style={{ textDecoration: "underline" }}>Privacy Policy</Link>.
               </p>
@@ -261,11 +281,11 @@ function Sheet({ cfg, onClose }) {
               <button type="submit" disabled={busy} className="btn-primary w-full mt-[10px]" style={{ height: 54 }} data-testid="ic-submit-phone">
                 {busy ? "ONE SECOND…" : "TEXT ME →"}
               </button>
-              <button type="button" className="t-mono-xs mt-[14px] self-center" style={{ color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}
+              <button type="button" className="t-mono-xs mt-[2px] py-[14px] self-center" style={{ color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}
                 onClick={() => setStep("done")} data-testid="ic-skip-sms">
                 NO THANKS, EMAIL ONLY
               </button>
-              <p id="ic-error" role="alert" className="t-mono-xs mt-[10px] min-h-[16px]">{error}</p>
+              <p id="ic-error" role="alert" className="t-mono-xs min-h-[16px] text-center md:text-left">{error}</p>
               <p id="ic-sms-terms" className="mt-auto pt-[14px]" style={{ fontSize: 10.5, lineHeight: 1.6, color: "var(--muted)" }}>
                 {SMS_CONSENT} See our <Link to="/sms-terms" onClick={() => onClose(true)} style={{ textDecoration: "underline" }}>SMS Terms</Link> and{" "}
                 <Link to="/privacy" onClick={() => onClose(true)} style={{ textDecoration: "underline" }}>Privacy Policy</Link>.
@@ -280,7 +300,7 @@ function Sheet({ cfg, onClose }) {
                 YOU'RE IN.
               </h2>
               <p className="t-body-copy mt-[16px]" style={{ maxWidth: 360 }}>
-                News goes to <strong>{email.trim().toLowerCase()}</strong>
+                News goes to <strong style={{ overflowWrap: "anywhere" }}>{email.trim().toLowerCase()}</strong>
                 {smsOn ? <> and texts to <strong>{phone}</strong></> : null}. Watch for a welcome email — move it to your main inbox so our emails don't land in Promotions.
               </p>
               <button className="btn-secondary w-full mt-[28px]" style={{ height: 54 }} onClick={() => onClose(true)} data-testid="ic-done-close">

@@ -30,9 +30,12 @@ import { FilmGrain, ScrollStar, MagneticButtons, FlyToBag } from "@/components/E
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
+  const { closePanels } = useStore();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname, search]);
+  // The phone's Back button leaves the page, so the bag, menu and search go with it.
+  useEffect(() => { closePanels(); }, [pathname, closePanels]);
   return null;
 }
 
@@ -49,6 +52,12 @@ function Gate({ children }) {
     return <DropMode />;
   }
   return children;
+}
+
+// Studio is a work tool: no store footer or signup form under it.
+function FooterUnlessStudio() {
+  const { pathname } = useLocation();
+  return pathname.startsWith("/admin") ? null : <Footer />;
 }
 
 function PreviewBar() {
@@ -127,7 +136,7 @@ function Layout() {
           </Routes>
           </PageFade>
         </main>
-        <Footer />
+        <FooterUnlessStudio />
       </Gate>
     </div>
   );

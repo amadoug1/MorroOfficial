@@ -38,6 +38,7 @@ function Editor({ product, onDone }) {
   const [busy, setBusy] = useState(false);
   const [newSize, setNewSize] = useState("");
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  useEffect(() => { window.scrollTo(0, 0); }, []);
 
   const save = async (e) => {
     e.preventDefault();
@@ -74,16 +75,16 @@ function Editor({ product, onDone }) {
 
   return (
     <form onSubmit={save} className="max-w-[720px]" data-testid="product-form">
-      <button type="button" className="t-mono-xs mb-[18px]" onClick={() => onDone("")}>← ALL PRODUCTS</button>
+      <button type="button" className="tap t-mono-xs mb-[18px]" onClick={() => onDone("")}>← ALL PRODUCTS</button>
       <Title>{product ? "EDIT PRODUCT" : "NEW PRODUCT"}</Title>
 
       <div className="flex flex-col gap-[22px]">
         <div>
-          <Label hint="first photo is the main one; drag several in at once">PHOTOS</Label>
+          <Label hint="first photo is the main one; you can add several at once">PHOTOS</Label>
           <PhotoList value={f.images} onChange={(v) => set("images", v)} />
         </div>
 
-        <div className="grid md:grid-cols-[1fr_160px] gap-[14px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[1fr_160px] gap-[14px]">
           <div><Label>NAME</Label>
             <input data-testid="form-name" required className="t-mono-sm outline-none" style={field} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="MORRO ARCHIVE HOODIE" /></div>
           <div><Label>PRICE (USD)</Label>
@@ -97,7 +98,7 @@ function Editor({ product, onDone }) {
           <textarea data-testid="form-details" className="t-body outline-none" style={{ ...area, fontSize: 14 }} value={f.details} onChange={(e) => set("details", e.target.value)}
             placeholder={"Heavyweight 450gsm fleece\nOversized fit\nMade in Portugal"} /></div>
 
-        <div className="grid md:grid-cols-2 gap-[14px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 gap-[14px]">
           <div><Label>CATEGORY</Label>
             <select data-testid="form-category" className="t-mono-sm outline-none" style={field} value={f.category} onChange={(e) => set("category", e.target.value)}>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
@@ -105,7 +106,7 @@ function Editor({ product, onDone }) {
           <div><Label>COLLECTIONS</Label>
             <div className="flex flex-wrap gap-[16px] items-center" style={{ minHeight: 48 }}>
               {COLLECTIONS.map(([k, l]) => (
-                <label key={k} className="t-mono-xs flex items-center gap-[7px] cursor-pointer">
+                <label key={k} className="t-mono-xs flex items-center gap-[7px] py-[10px] md:py-0 cursor-pointer">
                   <input type="checkbox" checked={f.collections.includes(k)} style={{ accentColor: "#111" }}
                     onChange={() => set("collections", f.collections.includes(k) ? f.collections.filter((x) => x !== k) : [...f.collections, k])} />{l}
                 </label>
@@ -124,7 +125,7 @@ function Editor({ product, onDone }) {
               {f.colors.length > 1 && <button type="button" className="t-mono-xs" style={{ color: "var(--muted)" }} onClick={() => set("colors", f.colors.filter((_, k) => k !== i))}>REMOVE</button>}
             </div>
           ))}
-          <button type="button" className="t-mono-xs" style={{ textDecoration: "underline" }} onClick={() => set("colors", [...f.colors, { name: "", hex: "#111111" }])}>+ ANOTHER COLOR</button>
+          <button type="button" className="tap t-mono-xs mt-[6px]" style={{ textDecoration: "underline" }} onClick={() => set("colors", [...f.colors, { name: "", hex: "#111111" }])}>+ ANOTHER COLOR</button>
         </div>
 
         <div>
@@ -132,9 +133,9 @@ function Editor({ product, onDone }) {
           <div className="flex flex-wrap gap-[8px] mb-[10px]">
             {[...new Set([...SIZE_SETS.flat(), ...f.sizes])].map((s) => (
               <button type="button" key={s} onClick={() => toggleSize(s)} className="t-mono-xs px-[12px]"
-                style={{ height: 36, border: "1px solid var(--ink)", background: f.sizes.includes(s) ? "var(--ink)" : "transparent", color: f.sizes.includes(s) ? "white" : "var(--ink)" }}>{s}</button>
+                style={{ height: 42, minWidth: 44, border: "1px solid var(--ink)", background: f.sizes.includes(s) ? "var(--ink)" : "transparent", color: f.sizes.includes(s) ? "white" : "var(--ink)" }}>{s}</button>
             ))}
-            <input className="t-mono-xs outline-none" style={{ ...field, height: 36, width: 110 }} placeholder="+ OTHER" value={newSize}
+            <input className="t-mono-xs outline-none" style={{ ...field, height: 42, width: 110 }} placeholder="+ OTHER" value={newSize}
               onChange={(e) => setNewSize(e.target.value.toUpperCase())}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (newSize.trim() && !f.sizes.includes(newSize.trim())) set("sizes", [...f.sizes, newSize.trim()]); setNewSize(""); } }} />
           </div>
@@ -162,8 +163,8 @@ function Editor({ product, onDone }) {
           <button data-testid="form-save" type="submit" className="btn-primary" style={{ height: 50, padding: "0 34px" }} disabled={busy}>
             {busy ? "SAVING…" : product ? "SAVE CHANGES" : "ADD PRODUCT"}
           </button>
-          {product && <a href={`/product/${product.slug}`} target="_blank" rel="noreferrer" className="t-mono-xs" style={{ textDecoration: "underline" }}>VIEW ON SITE ↗</a>}
-          {product && <button type="button" className="t-mono-xs ml-auto" style={{ color: "var(--muted)" }} onClick={remove}>DELETE PRODUCT</button>}
+          {product && <a href={`/product/${product.slug}`} target="_blank" rel="noreferrer" className="tap t-mono-xs" style={{ textDecoration: "underline" }}>VIEW ON SITE ↗</a>}
+          {product && <button type="button" className="tap t-mono-xs ml-auto" style={{ color: "var(--muted)" }} onClick={remove}>DELETE PRODUCT</button>}
         </div>
       </div>
     </form>
@@ -201,7 +202,7 @@ export default function Products({ go }) {
 
   return (
     <div data-testid="studio-products">
-      <Title action={<button type="button" data-testid="admin-new-product" className="btn-primary" style={{ height: 42, padding: "0 20px", fontSize: 12 }} onClick={() => { setMsg(""); setEditing("new"); }}>+ ADD PRODUCT</button>}>
+      <Title action={<button type="button" data-testid="admin-new-product" className="btn-primary shrink-0 whitespace-nowrap" style={{ height: 42, padding: "0 20px", fontSize: 12 }} onClick={() => { setMsg(""); setEditing("new"); }}>+ ADD PRODUCT</button>}>
         PRODUCTS
       </Title>
       {msg && <Notice>{msg}</Notice>}
@@ -212,8 +213,8 @@ export default function Products({ go }) {
         return (
           <div key={p.id} className="flex items-center gap-[14px] py-[12px]" style={{ borderTop: "1px solid var(--hairline)" }} data-testid={`admin-product-${p.slug}`}>
             <div className="flex flex-col shrink-0">
-              <button type="button" className="t-mono-xs" aria-label="Move up" style={{ opacity: i ? 1 : 0.2 }} onClick={() => move(i, -1)}>↑</button>
-              <button type="button" className="t-mono-xs" aria-label="Move down" style={{ opacity: i < list.length - 1 ? 1 : 0.2 }} onClick={() => move(i, 1)}>↓</button>
+              <button type="button" className="t-mono-xs px-[10px] py-[12px] md:p-0 -ml-[10px] md:ml-0" aria-label="Move up" style={{ opacity: i ? 1 : 0.2 }} onClick={() => move(i, -1)}>↑</button>
+              <button type="button" className="t-mono-xs px-[10px] py-[12px] md:p-0 -ml-[10px] md:ml-0" aria-label="Move down" style={{ opacity: i < list.length - 1 ? 1 : 0.2 }} onClick={() => move(i, 1)}>↓</button>
             </div>
             <button type="button" className="shrink-0" style={{ width: 48, height: 60, background: "var(--flatlay)" }} onClick={() => setEditing(p)}>
               {p.images?.[0] && <img src={thumb(p.images[0])} alt="" className="w-full h-full object-cover" loading="lazy" />}
@@ -231,7 +232,7 @@ export default function Products({ go }) {
               <button type="button" className="t-mono-xs shrink-0 hidden md:block" style={{ textDecoration: "underline" }}
                 onClick={() => go("send", { segment: `restock:${p.slug}`, product: p })}>EMAIL RESTOCK LIST</button>
             )}
-            <button type="button" data-testid={`admin-edit-${p.slug}`} className="t-mono-xs shrink-0" onClick={() => setEditing(p)}>EDIT</button>
+            <button type="button" data-testid={`admin-edit-${p.slug}`} className="tap t-mono-xs shrink-0" onClick={() => setEditing(p)}>EDIT</button>
           </div>
         );
       })}

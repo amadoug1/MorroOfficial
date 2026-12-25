@@ -28,7 +28,7 @@ function RotatingWord() {
   }, [reduced]);
 
   const wordStyle = {
-    fontSize: "clamp(38px, 4.6vw, 68px)",
+    fontSize: "min(10.2vw, clamp(38px, 4.6vw, 68px))",
     lineHeight: 0.95,
     color: "transparent",
     WebkitTextStroke: "1.5px #FFFFFF",
@@ -40,7 +40,7 @@ function RotatingWord() {
   }
 
   return (
-    <span className="block overflow-hidden" style={{ height: "1.1em", fontSize: "clamp(38px, 4.6vw, 68px)" }}>
+    <span className="block overflow-hidden" style={{ height: "1.1em", fontSize: "min(10.2vw, clamp(38px, 4.6vw, 68px))" }}>
       <motion.span
         key={index}
         data-testid="rotating-word"
@@ -139,7 +139,7 @@ export default function Home() {
       <section className="px-[20px] md:px-[40px] py-[60px]" data-testid="drop-grid-section">
         <SectionLabel>(01) SHOP</SectionLabel>
         <div className="flex items-baseline justify-between mb-[15px]">
-          <h2><BecomingHeadline nowrap style={{ fontSize: 32 }}>AVAILABLE NOW</BecomingHeadline></h2>
+          <h2><BecomingHeadline nowrap style={{ fontSize: "min(32px, 8vw)" }}>AVAILABLE NOW</BecomingHeadline></h2>
           <span className="t-mono-xs hidden sm:inline" style={{ color: "var(--muted)" }}>MORRO OFFICIAL</span>
         </div>
         <DrawRule style={{ marginBottom: 30 }} />
@@ -170,7 +170,7 @@ export default function Home() {
             THE BRAND
           </p>
           <div>
-            <h2 className="font-display" style={{ fontSize: "clamp(38px, 4.6vw, 68px)", lineHeight: 0.95 }}>
+            <h2 className="font-display" style={{ fontSize: "min(10.2vw, clamp(38px, 4.6vw, 68px))", lineHeight: 0.95 }}>
               THE ART OF<br />BECOMING
             </h2>
             <div className="mt-[10px]">
@@ -212,7 +212,7 @@ export default function Home() {
       {hasWild && (
       <section className="px-[20px] md:px-[40px] pb-[60px]" data-testid="in-the-wild-section">
         <SectionLabel>(05) IN THE WILD</SectionLabel>
-        <h2 className="mb-[15px]"><BecomingHeadline nowrap style={{ fontSize: 32 }}>IN THE WILD</BecomingHeadline></h2>
+        <h2 className="mb-[15px]"><BecomingHeadline nowrap style={{ fontSize: "min(32px, 8vw)" }}>IN THE WILD</BecomingHeadline></h2>
         <DrawRule style={{ marginBottom: 30 }} />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[15px]">
           {wild.map((src, i) => (
@@ -228,8 +228,8 @@ export default function Home() {
       <section className="px-[20px] md:px-[40px] py-[80px]" style={{ background: "var(--studio)" }} data-testid="newsletter-section">
         <SectionLabel>{hasWild ? "(06)" : "(05)"} JOIN</SectionLabel>
         <h2 className="mb-[20px]">
-          <BecomingHeadline nowrap style={{ fontSize: "clamp(40px, 6vw, 88px)", lineHeight: 0.95 }}>
-            JOIN MORRO OFFICIAL.
+          <BecomingHeadline className="join-headline">
+            JOIN MORRO <br className="md:hidden" />OFFICIAL.
           </BecomingHeadline>
         </h2>
         <p className="t-body-copy mb-[30px]">

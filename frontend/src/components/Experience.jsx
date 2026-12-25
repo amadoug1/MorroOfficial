@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { motion, useScroll, useSpring, useTransform, useMotionValueEvent, useInView } from "framer-motion";
 import { Star, useReducedMotion, EASE } from "./Star";
 
@@ -13,14 +14,26 @@ export function FilmGrain() {
 /* 1c: scroll progress star */
 export function ScrollStar() {
   const reduced = useReducedMotion();
-  const { scrollYProgress } = useScroll();
+  // On a phone it would sit on top of form fields and the pay button.
+  const { pathname } = useLocation();
+  const working = pathname.startsWith("/checkout") || pathname.startsWith("/admin");
+  const { scrollY, scrollYProgress } = useScroll();
   const rotateRaw = useTransform(scrollYProgress, [0, 1], [0, 720]);
   const rotate = useSpring(rotateRaw, { stiffness: 60, damping: 20 });
   // Smooth the progress so the number glides instead of jumping on every scroll tick.
   const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 26, restDelta: 0.0005 });
   const label = useTransform(smooth, (v) => `${String(Math.min(100, Math.max(0, Math.round(v * 100)))).padStart(2, "0")}%`);
   const [visible, setVisible] = useState(false);
-  useMotionValueEvent(scrollYProgress, "change", (v) => setVisible(v > 0.1));
+  // Phones show it only on the way back up, so it never covers what's being read or tapped.
+  const lastY = useRef(0);
+  useMotionValueEvent(scrollY, "change", (y) => {
+    const moved = y - lastY.current;
+    if (y > 400 && Math.abs(moved) < 6) return;
+    lastY.current = y;
+    setVisible(y > 400 && (moved < 0 || !window.matchMedia("(max-width: 767px)").matches));
+  });
+
+  useEffect(() => { setVisible(false); lastY.current = 0; }, [pathname]);
 
   const toTop = () => {
     if (window.__lenis) window.__lenis.scrollTo(0);
@@ -31,11 +44,14 @@ export function ScrollStar() {
     <motion.button
       data-testid="scroll-star"
       aria-label="Scroll to top"
+      tabIndex={visible ? 0 : -1}
       onClick={toTop}
-      className="fixed flex flex-col items-center"
+      className={`tap fixed flex-col items-center ${working ? "hidden md:flex" : "flex"}`}
       style={{
-        right: 24,
-        bottom: 24,
+        position: "fixed",
+        right: "calc(24px + env(safe-area-inset-right))",
+        bottom: "calc(24px + var(--buy-bar, 0px) + env(safe-area-inset-bottom))",
+        pointerEvents: visible ? "auto" : "none",
         zIndex: 38,
         mixBlendMode: "difference",
         color: "#FFFFFF",
@@ -212,6 +228,8 @@ export function TypeText({ text, className = "", style = {} }) {
   return (
     <span ref={ref} className={className} style={style}>
       {reduced ? text : text.slice(0, n)}
+      {/* The rest holds its space, so nothing below moves while the caption types. */}
+      {!reduced && <span style={{ visibility: "hidden" }}>{text.slice(n)}</span>}
     </span>
   );
 }
