@@ -204,9 +204,10 @@ export default function Send({ settings, handoff }) {
           )}
 
           <Toggle on={c.sms_enabled} onChange={(v) => set("sms_enabled", v)} label="ALSO SEND A TEXT"
-            hint={aud && !aud.sms_ready ? "Texts switch on once Twilio is connected. Numbers are being collected now." : "Only people who replied Y to confirm get texts."} />
+            hint={aud && !aud.sms_ready ? "Texts switch on once Twilio approves your number (see Connections). Numbers are being collected now." : "Only people who replied Y to confirm get texts."} />
           {c.sms_enabled && (
             <div>
+              {aud?.sms_ready && <p className="t-mono-xs mb-[8px]" style={{ color: "var(--muted)" }}>TEXTS GO OUT 11 AM TO 9 PM NEW YORK TIME. OUTSIDE THAT, THEY WAIT UNTIL 11 AM.</p>}
               <textarea className="t-body outline-none" style={{ ...area, height: 90, fontSize: 14 }} maxLength={300} value={c.sms_text}
                 onChange={(e) => set("sms_text", e.target.value)} placeholder="Drop 02 is live now: morroofficial.com/shop" />
               <p className="t-mono-xs mt-[6px]" style={{ color: smsLen > 160 ? "#B00020" : "var(--muted)" }}>
@@ -233,6 +234,9 @@ export default function Send({ settings, handoff }) {
                   </button>
                 )}
               </div>
+            )}
+            {aud?.emails_left != null && emails > aud.emails_left && (
+              <p className="t-mono-xs mb-[12px]" style={{ lineHeight: 1.7, color: "#B00020" }}>THIS IS {emails} EMAILS, BUT ONLY ABOUT {aud.emails_left} OF TODAY'S FREE 100 ARE LEFT. UPGRADE RESEND OR SEND TOMORROW.</p>
             )}
             {msg && <p className="t-mono-xs mb-[12px]" style={{ lineHeight: 1.7 }} role="status" data-testid="send-msg">{msg}</p>}
             <div className="grid grid-cols-2 gap-[10px]">

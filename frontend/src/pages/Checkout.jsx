@@ -209,6 +209,7 @@ function CheckoutForm({ contact }) {
     if (!email.trim()) return;
     const r = await actionsRef.current?.updateEmail(email.trim());
     setEmailError(r?.type === "error" ? "Enter a valid email address." : "");
+    if (r?.type !== "error") api.post("/checkout/contact", { checkout_session_id: sessionIdRef.current, email: email.trim() }).catch(() => {});
   };
 
   const pay = async () => {

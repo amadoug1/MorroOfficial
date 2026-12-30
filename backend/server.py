@@ -21,10 +21,16 @@ from typing_extensions import Annotated
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query, BackgroundTasks
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import DuplicateKeyError
 
 import audience
+import automations
+import clover
+import connections
+import inperson
 import notify
 import sales
+import stock
 import studio
 import usps
 
@@ -105,6 +111,8 @@ class ProductCreate(BaseModel):
     sold_out: bool = False
     hidden: bool = False
     stock: dict = Field(default_factory=dict)
+    # The counts the form opened with. Sales made while it was open stay counted.
+    stock_seen: Optional[dict] = None
 
 
 class CartLine(BaseModel):
@@ -138,6 +146,11 @@ class ExpressRequest(BaseModel):
 class CheckoutOptIn(BaseModel):
     checkout_session_id: str
     opt_in: bool = False
+
+
+class CheckoutContact(BaseModel):
+    checkout_session_id: str
+    email: EmailStr
 
 
 class SettingsUpdate(BaseModel):
@@ -590,15 +603,15 @@ def product_public(doc: dict) -> dict:
 
 
 def clean_product(p: "ProductCreate") -> dict:
-    doc = p.model_dump()
-    stock = {}
+    doc = p.model_dump(exclude={"stock_seen"})
+    counts = {}
     for size, qty in (doc.get("stock") or {}).items():
         if size in doc.get("sizes", []) and qty not in (None, ""):
             try:
-                stock[size] = max(0, int(qty))
+                counts[size] = max(0, int(qty))
             except (TypeError, ValueError):
                 continue
-    doc["stock"] = stock
+    doc["stock"] = counts
     return doc
 
 
@@ -659,7 +672,14 @@ async def create_product(p: ProductCreate, user: dict = Depends(get_current_admi
 @api_router.put("/products/{product_id}")
 async def update_product(product_id: str, p: ProductCreate, user: dict = Depends(get_current_admin)):
     from bson import ObjectId
-    result = await db.products.update_one({"_id": ObjectId(product_id)}, {"$set": clean_product(p)})
+    new, now = clean_product(p), await db.products.find_one({"_id": ObjectId(product_id)}) or {}
+    if p.stock_seen is not None:
+        for size, typed in new["stock"].items():
+            seen, live = p.stock_seen.get(size), (now.get("stock") or {}).get(size)
+            if stock.is_number(seen) and stock.is_number(live):
+                new["stock"][size] = max(0, int(live) + typed - int(seen))
+    result = await db.products.update_one({"_id": ObjectId(product_id)}, {
+        "$set": new, **({"$unset": {"sold_out_auto": ""}} if new["sold_out"] != bool(now.get("sold_out")) else {})})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
     doc = await db.products.find_one({"_id": ObjectId(product_id)})
@@ -716,7 +736,7 @@ def settings_admin(doc: dict) -> dict:
 @api_router.get("/settings")
 async def get_settings(request: Request):
     doc = await get_settings_doc()
-    public = {k: v for k, v in doc.items() if k not in ("_id", "key", "drop_password")}
+    public = {k: v for k, v in doc.items() if k not in ("_id", "key", "drop_password", "automations", "checkout_since")}
     public["drop_mode"] = drop_is_live(doc)
     public["access"] = await site_access(request, doc)
     public["sale"] = None
@@ -927,20 +947,9 @@ async def finalize_order(session) -> Optional[dict]:
 
 
 async def take_stock(order: dict):
-    """Count paid items out of stock. Sizes that hit zero sell out on their own."""
-    from bson import ObjectId
+    """Count paid items out of stock. Products that hit zero sell out on their own."""
     for i in order.get("items", []):
-        try:
-            pid = ObjectId(i.get("product_id"))
-        except Exception:
-            continue
-        key = f"stock.{i.get('size')}"
-        await db.products.update_one({"_id": pid, key: {"$type": "number"}}, {"$inc": {key: -int(i.get("qty", 1))}})
-        prod = await db.products.find_one({"_id": pid}, {"stock": 1, "sizes": 1})
-        stock = (prod or {}).get("stock") or {}
-        sizes = (prod or {}).get("sizes") or list(stock)
-        if stock and sizes and all(isinstance(stock.get(sz), (int, float)) and stock.get(sz) <= 0 for sz in sizes):
-            await db.products.update_one({"_id": pid}, {"$set": {"sold_out": True}})
+        await stock.take(db, i.get("product_id"), i.get("size"), int(i.get("qty", 1)))
 
 
 NO_RETURNS_NOTE = ("All sales are final. MORRO OFFICIAL does not accept returns or offer refunds. "
@@ -1225,6 +1234,17 @@ async def checkout_opt_in(req: CheckoutOptIn):
     return {"ok": True}
 
 
+@api_router.post("/checkout/contact")
+async def checkout_contact(req: CheckoutContact):
+    """Lets the "left at checkout" reminder find someone who's already on the email list. Nobody else is
+    remembered, and the answer never says who is on the list."""
+    email = str(req.email).lower()
+    if await db.subscribers.find_one({"email": email, "email_status": "subscribed"}, {"_id": 1}):
+        await db.orders.update_one({"session_id": req.checkout_session_id, "payment_status": "pending"},
+                                   {"$set": {"contact_email": email}})
+    return {"ok": True}
+
+
 @api_router.get("/payments/status/{session_id}")
 async def payment_status(session_id: str):
     order = await db.orders.find_one(by_session(session_id))
@@ -1311,12 +1331,16 @@ async def startup():
     app.state.seed_task = asyncio.create_task(seed_admin())
     app.state.product_task = asyncio.create_task(seed_products())
     app.state.scheduler = asyncio.create_task(studio_router.scheduler())
+    app.state.jobs = asyncio.create_task(background_jobs())
     try:
         await db.users.create_index("email", unique=True)
         await db.login_fails.create_index("key")
         await db.login_fails.create_index("at", expireAfterSeconds=86400)
         await db.login_challenges.create_index("at", expireAfterSeconds=3600)
         await db.products.create_index("slug", unique=True)
+        await db.pos_sales.create_index("key", unique=True)
+        await db.pos_sales.create_index("sold_at")
+        await db.campaigns.create_index("auto_key", unique=True, sparse=True)
         await audience.ensure_indexes(db)
         await audience.migrate_legacy(db)
     except Exception as e:
@@ -1326,7 +1350,7 @@ async def startup():
 @app.on_event("shutdown")
 async def shutdown_db_client():
     for task in (getattr(app.state, "seed_task", None), getattr(app.state, "product_task", None),
-                 getattr(app.state, "scheduler", None)):
+                 getattr(app.state, "scheduler", None), getattr(app.state, "jobs", None)):
         if task:
             task.cancel()
             with suppress(asyncio.CancelledError):
@@ -1338,6 +1362,42 @@ app.include_router(api_router)
 app.include_router(audience.build_router(db, get_current_admin))
 studio_router = studio.build_router(db, get_current_admin, get_settings_doc)
 app.include_router(studio_router)
+automation_router = automations.build_router(db, get_current_admin, get_settings_doc, studio_router.deliver)
+app.include_router(automation_router)
+app.include_router(inperson.build_router(db, get_current_admin, get_settings_doc))
+app.include_router(connections.build_router(db, get_current_admin, get_settings_doc, studio_router.emails_left))
+
+
+async def count_email(n: int):
+    await db.counters.update_one({"_id": f"emails:{datetime.now(timezone.utc):%Y-%m-%d}"}, {"$inc": {"n": n}}, upsert=True)
+
+
+async def background_jobs():
+    """Clover every 3 minutes, then the automations every minute. During a deploy two servers run at
+    once for a moment, so whoever holds the lease does the work."""
+    me, last_clover = secrets.token_hex(8), 0.0
+    notify._on_sent = count_email
+    while True:
+        try:
+            now = datetime.now(timezone.utc)
+            try:
+                await db.locks.update_one(
+                    {"_id": "jobs", "$or": [{"by": me}, {"until": {"$lt": now.isoformat()}}]},
+                    {"$set": {"by": me, "until": (now + timedelta(minutes=5)).isoformat()}}, upsert=True)
+                mine = True
+            except DuplicateKeyError:
+                mine = False
+            await connections.load_texts(db)
+            if mine:
+                if asyncio.get_running_loop().time() - last_clover > 180 or not last_clover:
+                    last_clover = asyncio.get_running_loop().time()
+                    if await db.connections.find_one({"_id": "clover"}, {"_id": 1}):
+                        await clover.sync(db)
+                await connections.refresh_texts(db)
+                await automation_router.engine.tick()
+        except Exception as e:  # noqa: BLE001
+            logger.error("Background jobs: %s", e)
+        await asyncio.sleep(60)
 
 app.add_middleware(
     CORSMiddleware,

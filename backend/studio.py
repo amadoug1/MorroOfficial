@@ -100,6 +100,9 @@ def segment_filter(segment: str) -> dict:
         f["is_customer"] = True
     elif segment == "not_customers":
         f["is_customer"] = {"$ne": True}
+    elif segment.startswith("restocked:"):  # "restocked:hoodie:S,M" = waiting for the hoodie, or for S or M of it
+        _, slug, sizes = (segment.split(":", 2) + ["", ""])[:3]
+        f["tags"] = {"$in": [f"restock:{slug}"] + [f"restock:{slug}:{s}" for s in sizes.split(",") if s]}
     elif segment.startswith("restock:"):
         slug = re.escape(segment.split(":", 1)[1])
         f["tags"] = {"$regex": f"^restock:{slug}(:|$)"}
@@ -179,7 +182,7 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
         week = (now - timedelta(days=7)).isoformat()
         all_time = total()
         settings = await get_settings_doc()
-        last_campaign = await db.campaigns.find_one({}, sort=[("created_at", -1)])
+        last_campaign = await db.campaigns.find_one({"status": {"$nin": ["proposed", "dismissed"]}}, sort=[("created_at", -1)])
         return {
             "today": total(now.replace(hour=0, minute=0, second=0, microsecond=0)),
             "week": total(now - timedelta(days=7)),
@@ -200,7 +203,25 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
             "last_campaign": _campaign_row(last_campaign) if last_campaign else None,
             "sms_ready": sms.enabled(),
             "email_ready": bool(os.environ.get("RESEND_API_KEY")),
+            "to_approve": await db.campaigns.count_documents({"status": "proposed", "expires_at": {"$gt": _now()}}),
+            "in_person": await _in_person((now - timedelta(days=30)).isoformat()),
         }
+
+    async def _in_person(since: str) -> dict:
+        rows = await db.pos_sales.aggregate([
+            {"$match": {"status": {"$in": ["counted", "needs_size"]}, "sold_at": {"$gte": since}}},
+            {"$group": {"_id": None, "sales": {"$sum": "$amount"}, "items": {"$sum": "$qty"}}}]).to_list(1)
+        return {"sales": round(rows[0]["sales"], 2), "items": rows[0]["items"]} if rows else {"sales": 0, "items": 0}
+
+    async def emails_left() -> Optional[int]:
+        """What's left of Resend's daily limit. None = no limit (a paid plan: set RESEND_DAILY_LIMIT to 0)."""
+        limit = int(os.environ.get("RESEND_DAILY_LIMIT") or 100)
+        if not limit:
+            return None
+        used = await db.counters.find_one({"_id": f"emails:{datetime.now(timezone.utc):%Y-%m-%d}"})
+        return max(0, limit - ((used or {}).get("n") or 0))
+
+    r.emails_left = emails_left
 
     # ----- Orders -----
 
@@ -397,6 +418,7 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
             "sms_pending": await db.subscribers.count_documents({**segment_filter(segment), "sms_status": "pending"}),
             "sms_ready": sms.enabled(),
             "email_ready": bool(os.environ.get("RESEND_API_KEY")),
+            "emails_left": await r.emails_left(),
             "restock": restock,
         }
 
@@ -418,7 +440,7 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
 
     @r.get("/admin/campaigns")
     async def list_campaigns(user: dict = Depends(get_current_admin)):
-        docs = await db.campaigns.find({}).sort("created_at", -1).to_list(50)
+        docs = await db.campaigns.find({"status": {"$nin": ["proposed", "dismissed"]}}).sort("created_at", -1).to_list(50)
         return [_campaign_row(d) for d in docs]
 
     @r.post("/admin/campaigns")
@@ -463,6 +485,10 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
             {"$set": {"status": "sending", "started_at": _now()}}, return_document=True)
         if not c:
             return
+        if c.get("expires_at") and c["expires_at"] < _now():
+            await db.campaigns.update_one({"_id": cid}, {"$set": {"status": "cancelled", "cancelled_at": _now(),
+                                                                  "results": {"emails": 0, "sms_note": "Too late to be useful, so it wasn't sent."}}})
+            return
         results = {"emails": 0, "email_failed": 0, "sms": 0, "sms_failed": 0}
         try:
             if c.get("send_email"):
@@ -477,22 +503,36 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
                     results["refused"] = res["refused"]
                     await db.subscribers.update_many({"email": {"$in": res["refused"]}},
                                                      {"$set": {"email_status": "invalid", "updated_at": _now()}})
-            if c.get("sms_enabled") and sms.enabled():
+            later = None
+            if c.get("sms_enabled") and sms.enabled() and not sms.in_hours():
+                later = sms.next_open()
+                await db.campaigns.insert_one({
+                    **{k: v for k, v in c.items() if k not in ("_id", "started_at", "auto_key", "results")},
+                    "send_email": False, "status": "scheduled", "scheduled_at": later.isoformat(), "created_at": _now(),
+                    "audience_size": {"emails": 0, "sms": await db.subscribers.count_documents(sms_filter(c.get("segment", "all")))}})
+                results["sms_note"] = "Texts are set for 11 AM New York time. Texting hours are 11 AM to 9 PM."
+            elif c.get("sms_enabled") and sms.enabled():
                 body = sms_body(c.get("sms_text", ""))
-                async for s in db.subscribers.find(sms_filter(c.get("segment", "all")), {"phone": 1}):
-                    ok = await sms.send(s["phone"], body)
+                # Two people can share a phone. One text each number.
+                for phone in await db.subscribers.distinct("phone", sms_filter(c.get("segment", "all"))):
+                    ok = await sms.send(phone, body)
                     results["sms" if ok else "sms_failed"] += 1
                     await asyncio.sleep(0.15)
             elif c.get("sms_enabled"):
-                results["sms_note"] = "Texts weren't sent: Twilio isn't connected yet."
+                results["sms_note"] = "Texts weren't sent: they aren't switched on yet."
             delivered = results["emails"] + results["sms"]
             # Part-sent counts as sent (the reason shows underneath), so nobody resends to everyone.
+            if c.get("clear_tags") and not later and delivered:
+                # They've been told, so they come off the waiting list.
+                await db.subscribers.update_many({"tags": {"$in": c["clear_tags"]}}, {"$pullAll": {"tags": c["clear_tags"]}})
             status = "failed" if not delivered and (results.get("error") or results["email_failed"] or results["sms_failed"]) else "sent"
         except Exception as e:  # noqa: BLE001
             logger.exception("Campaign failed")
             results["error"] = str(e)[:300]
             status = "failed"
         await db.campaigns.update_one({"_id": cid}, {"$set": {"status": status, "sent_at": _now(), "results": results}})
+
+    r.deliver = _deliver
 
     async def run_due():
         now = _now()
@@ -514,10 +554,16 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
     @r.post("/admin/sms/confirm-pending")
     async def confirm_pending(user: dict = Depends(get_current_admin)):
         if not sms.enabled():
-            raise HTTPException(status_code=400, detail="Texts aren't connected yet (Twilio).")
-        sent = 0
+            raise HTTPException(status_code=400, detail="Texts aren't switched on yet. See Connections.")
+        if not sms.in_hours():
+            raise HTTPException(status_code=400, detail="Texts go out 11 AM to 9 PM New York time. Try again then.")
+        sent, asked = 0, set()
         async for s in db.subscribers.find({"sms_status": "pending", "sms_confirm_sent_at": {"$in": [None]},
                                             "phone": {"$nin": [None, ""]}}):
+            if s["phone"] in asked:  # same phone under another email: one question is enough
+                await db.subscribers.update_one({"_id": s["_id"]}, {"$set": {"sms_confirm_sent_at": _now()}})
+                continue
+            asked.add(s["phone"])
             if await audience.send_sms_confirm(db, s):
                 sent += 1
             await asyncio.sleep(0.15)
@@ -531,8 +577,8 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
             raise HTTPException(status_code=403, detail="Bad signature")
         phone, word = form.get("From", ""), sms.keyword(form.get("Body", ""))
         reply = ""
-        sub = await db.subscribers.find_one({"phone": phone}) if phone else None
-        if sub and word:
+        # The same phone can be on the list under more than one email. Y and STOP count for all of them.
+        for sub in await db.subscribers.find({"phone": phone}).to_list(50) if phone and word else []:
             event = {"channel": "sms", "at": _now(), "source": "sms-reply", "phone": phone,
                      "version": audience.CONSENT_VERSION, "text": f'Replied "{form.get("Body", "").strip()[:20]}"'}
             if word == "yes" and sub.get("sms_status") == "pending":

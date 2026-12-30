@@ -10,7 +10,7 @@ function TextsStatus() {
   useEffect(() => { api.get("/admin/campaigns/audience").then(({ data }) => setA(data)).catch(() => {}); }, []);
   if (!a) return null;
   if (!a.sms_ready) {
-    return <Notice>TEXTS: {a.sms_pending} PHONE NUMBER{a.sms_pending === 1 ? "" : "S"} COLLECTED WITH CONSENT. TEXTING SWITCHES ON ONCE TWILIO IS CONNECTED (NEEDS THE EIN). EACH PERSON THEN GETS ONE "REPLY Y TO CONFIRM" TEXT.</Notice>;
+    return <Notice>TEXTS: {a.sms_pending} PHONE NUMBER{a.sms_pending === 1 ? "" : "S"} COLLECTED WITH CONSENT. TEXTING SWITCHES ON ONCE TWILIO APPROVES YOUR NUMBER (SEE CONNECTIONS). EACH PERSON THEN GETS ONE "REPLY Y TO CONFIRM" TEXT.</Notice>;
   }
   const confirm = async () => {
     if (!window.confirm(`Text ${a.sms_pending} people "Reply Y to confirm drop alerts"?`)) return;

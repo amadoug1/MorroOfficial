@@ -57,6 +57,31 @@ export function Toggle({ on, onChange, label, hint, testid }) {
   );
 }
 
+// A row of buttons where one is picked: OFF | ASK ME | AUTO.
+export function Choice({ value, options, onChange, label, testid, height = 44 }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex shrink-0" style={{ border: "1px solid var(--ink)" }}>
+      {options.map(([v, text], i) => (
+        <button key={v} type="button" aria-pressed={v === value} data-testid={testid && `${testid}-${v}`} onClick={() => v !== value && onChange(v)}
+          className="t-mono-xs px-[14px] whitespace-nowrap" style={{ height: height - 2, borderLeft: i ? "1px solid var(--ink)" : "none", background: v === value ? "var(--ink)" : "transparent", color: v === value ? "white" : "var(--ink)" }}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Steps({ value, min, max, onChange }) {
+  const b = { width: 46, height: 46 };
+  return (
+    <div className="inline-flex items-center" style={{ border: "1px solid var(--ink)" }}>
+      <button type="button" aria-label="Fewer" className="t-mono-sm" style={{ ...b, opacity: value > min ? 1 : 0.3 }} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
+      <span className="t-mono-sm text-center" aria-live="polite" style={{ width: 34 }}>{value}</span>
+      <button type="button" aria-label="More" className="t-mono-sm" style={{ ...b, opacity: value < max ? 1 : 0.3 }} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+    </div>
+  );
+}
+
 export function Pill({ children, dark }) {
   return (
     <span className="t-mono-xs inline-block px-[7px] py-[2px] whitespace-nowrap"

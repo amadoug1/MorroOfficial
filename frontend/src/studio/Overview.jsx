@@ -43,6 +43,21 @@ export default function Overview({ go }) {
         </button>
       )}
 
+      {d.to_approve > 0 && (
+        <button type="button" className="w-full text-left mb-[18px] p-[16px] flex justify-between items-center gap-[12px]"
+          style={{ border: "1px solid var(--ink)" }} onClick={() => go("automations")} data-testid="overview-to-approve">
+          <span className="t-mono-sm">{d.to_approve} MESSAGE{d.to_approve === 1 ? "" : "S"} READY TO SEND</span>
+          <span className="t-mono-xs">LOOK IT OVER →</span>
+        </button>
+      )}
+
+      {d.in_person?.items > 0 && (
+        <button type="button" className="w-full text-left mb-[10px] p-[16px] flex justify-between items-center gap-[12px]" style={{ background: "var(--studio)" }} onClick={() => go("inperson")}>
+          <span className="t-mono-sm">IN PERSON, LAST 30 DAYS · {money(d.in_person.sales)}</span>
+          <span className="t-mono-xs">{d.in_person.items} SOLD →</span>
+        </button>
+      )}
+
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-[10px] mb-[10px]">
         <Stat label="SALES TODAY" value={money(d.today?.sales)} sub={n(d.today?.orders)} />
         <Stat label="LAST 7 DAYS" value={money(d.week?.sales)} sub={n(d.week?.orders)} />

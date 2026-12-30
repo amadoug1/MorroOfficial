@@ -1,8 +1,8 @@
 """Text messages through Twilio.
 
-Switched off until TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM (a number or a
-Messaging Service SID starting with MG) are set on the server. Until then every send is a
-no-op and Studio says texts are waiting on Twilio.
+The keys come from Studio → Connections (or TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM
+on the server). A toll-free number stays switched off until Twilio approves it, because carriers
+drop everything sent before that. Until then every send is a no-op.
 
 Consent flow (required for US marketing texts / 10DLC):
   1. Someone ticks the SMS box on the site  -> sms_status "pending"
@@ -18,6 +18,8 @@ import logging
 import os
 import urllib.parse
 import urllib.request
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 
@@ -36,17 +38,49 @@ START_WORDS = {"START", "UNSTOP"}
 HELP_WORDS = {"HELP", "INFO"}
 
 
+# Marketing texts only go out 11 AM–9 PM New York time, which is never before 8 AM or after 9 PM
+# anywhere in the lower 48 (the legal window is 8–9, in the reader's own time).
+TZ = ZoneInfo("America/New_York")
+OPENS, CLOSES = time(11, 0), time(20, 45)
+
+_saved: dict = {}  # filled from Studio → Connections
+
+
+def use(sid: str = "", token: str = "", sender: str = "", approved: bool = False):
+    _saved.clear()
+    if sid and token and sender:
+        _saved.update(sid=sid, token=token, sender=sender, approved=approved)
+
+
+def in_hours(now: datetime = None) -> bool:
+    return OPENS <= (now or datetime.now(timezone.utc)).astimezone(TZ).time() < CLOSES
+
+
+def next_open(now: datetime = None) -> datetime:
+    """When texting hours next start."""
+    local = (now or datetime.now(timezone.utc)).astimezone(TZ)
+    day = local.date() + timedelta(days=0 if local.time() < OPENS else 1)
+    return datetime.combine(day, OPENS, TZ).astimezone(timezone.utc)
+
+
+def toll_free(number: str) -> bool:
+    return number[:5] in {"+1800", "+1833", "+1844", "+1855", "+1866", "+1877", "+1888"}
+
+
 def _cfg():
+    if _saved:
+        return dict(_saved)
     return {
         "sid": os.environ.get("TWILIO_ACCOUNT_SID", ""),
         "token": os.environ.get("TWILIO_AUTH_TOKEN", ""),
         "sender": os.environ.get("TWILIO_FROM", ""),
+        "approved": True,
     }
 
 
 def enabled() -> bool:
     c = _cfg()
-    return bool(c["sid"] and c["token"] and c["sender"])
+    return bool(c["sid"] and c["token"] and c["sender"] and c["approved"])
 
 
 def _post(to: str, body: str) -> bool:

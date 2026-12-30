@@ -52,6 +52,7 @@ function Editor({ product, onDone }) {
       colors: colors.map((c) => c.name.trim()), color_hexes: colors.map((c) => c.hex),
       sizes: f.sizes, collections: f.collections, sold_out: f.sold_out, hidden: f.hidden,
       stock: f.track ? Object.fromEntries(f.sizes.map((s) => [s, Number(f.stock[s]) || 0])) : {},
+      ...(product ? { stock_seen: product.stock || {} } : {}), // sales made while this was open stay counted
     };
     try {
       if (product) await api.put(`/products/${product.id}`, payload);

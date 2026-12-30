@@ -28,6 +28,17 @@ def _cfg():
     }
 
 
+_on_sent = None  # server.py plugs in a counter so Studio can show today's total
+
+
+async def _count(n: int):
+    if n and _on_sent:
+        try:
+            await _on_sent(n)
+        except Exception as e:  # noqa: BLE001
+            logger.error("Email counter: %s", e)
+
+
 def _post(payload: dict, key: str) -> bool:
     req = urllib.request.Request(
         RESEND_URL,
@@ -54,7 +65,9 @@ async def send_email(to: str, subject: str, body_html: str, reply_to: str = "", 
         payload["reply_to"] = reply_to
     if headers:
         payload["headers"] = headers
-    return await asyncio.to_thread(_post, payload, cfg["key"])
+    ok = await asyncio.to_thread(_post, payload, cfg["key"])
+    await _count(1 if ok else 0)
+    return ok
 
 
 # ---------- Templates ----------
@@ -521,6 +534,7 @@ async def send_campaign(c: dict, products: list, recipients: list) -> dict:
         ok, bad, stop = await asyncio.to_thread(_send_group, batch, cfg["key"])
         sent += ok
         refused += bad
+        await _count(ok)
         if stop:
             break
         await asyncio.sleep(0.6)
@@ -530,6 +544,36 @@ async def send_campaign(c: dict, products: list, recipients: list) -> dict:
     elif refused and not sent:
         out["error"] = "Resend refused every address in this send."
     return out
+
+
+# ---------- Automations ----------
+
+async def owner_note(title: str, lines: list, button: str, path: str) -> bool:
+    """A short note to the owner: low stock, something to approve, texts approved."""
+    cfg = _cfg()
+    if not cfg["owner"]:
+        return False
+    inner = f"""
+{_label("Studio", INK)}
+<div style="height:12px;line-height:12px">&nbsp;</div>
+<div class="h1" style="font-family:{SANS};font-size:30px;font-weight:800;line-height:1.05;color:{INK};text-transform:uppercase">{_e(title)}</div>
+<div style="height:18px;line-height:18px">&nbsp;</div>
+{"".join(f'<div style="font-family:{SANS};font-size:15px;line-height:1.65;color:#444">{_e(x)}</div>' for x in lines)}
+<div style="height:30px;line-height:30px">&nbsp;</div>
+{_button(cfg["site"] + path, button)}
+"""
+    return await send_email(cfg["owner"], title, _shell(lines[0] if lines else title, "Studio", inner))
+
+
+async def checkout_reminder(sub: dict, order: dict) -> bool:
+    page, one_click = unsubscribe_links(sub.get("token", ""))
+    slug = order.get("slug")
+    c = {"headline": "You left this behind", "eyebrow": "Your bag", "button_text": "Finish checking out",
+         "button_url": f"/product/{slug}" if slug else "/shop", "preheader": "It's still available in your size.",
+         "body": "You were almost done. " + ", ".join(f"{i['name']} in {i['size']}" for i in order.get("items", []))
+                 + " is still available, but we don't hold sizes."}
+    return await send_email(sub["email"], "You left something behind", campaign_html(c, order.get("products", []), page), headers={
+        "List-Unsubscribe": f"<{one_click}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
 
 
 # ---------- Studio sign-in alerts ----------

@@ -12,17 +12,23 @@ import Send from "./Send";
 import Content from "./Content";
 import DropMode from "./DropMode";
 import Account from "./Account";
+import Automations from "./Automations";
+import InPerson from "./InPerson";
+import Connections from "./Connections";
 
 const SECTIONS = [
   ["overview", "OVERVIEW"],
   ["orders", "ORDERS"],
+  ["inperson", "SELL IN PERSON"],
   ["products", "PRODUCTS"],
   ["sale", "SALE"],
   ["customers", "CUSTOMERS"],
   ["subscribers", "INNER CIRCLE"],
   ["send", "SEND A DROP"],
+  ["automations", "AUTOMATIONS"],
   ["content", "SITE CONTENT"],
   ["dropmode", "DROP MODE"],
+  ["connections", "CONNECTIONS"],
   ["account", "ACCOUNT"],
 ];
 const KEYS = SECTIONS.map(([k]) => k);
@@ -132,6 +138,9 @@ export default function Studio() {
         {tab === "send" && <Send {...props} />}
         {tab === "content" && <Content {...props} />}
         {tab === "dropmode" && <DropMode {...props} />}
+        {tab === "inperson" && <InPerson {...props} />}
+        {tab === "automations" && <Automations {...props} />}
+        {tab === "connections" && <Connections {...props} />}
         {tab === "account" && <Account {...props} auth={auth} />}
       </main>
     </div>
