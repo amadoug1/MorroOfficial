@@ -472,6 +472,11 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
                 results["emails"], results["email_failed"] = res["sent"], res["failed"]
                 if res.get("error"):
                     results["error"] = res["error"]
+                if res.get("refused") and res["sent"]:
+                    # Take dead addresses off the list so they don't count in the next send.
+                    results["refused"] = res["refused"]
+                    await db.subscribers.update_many({"email": {"$in": res["refused"]}},
+                                                     {"$set": {"email_status": "invalid", "updated_at": _now()}})
             if c.get("sms_enabled") and sms.enabled():
                 body = sms_body(c.get("sms_text", ""))
                 async for s in db.subscribers.find(sms_filter(c.get("segment", "all")), {"phone": 1}):
@@ -481,7 +486,8 @@ def build_router(db, get_current_admin, get_settings_doc) -> APIRouter:
             elif c.get("sms_enabled"):
                 results["sms_note"] = "Texts weren't sent: Twilio isn't connected yet."
             delivered = results["emails"] + results["sms"]
-            status = "failed" if (results.get("error") or (not delivered and (results["email_failed"] or results["sms_failed"]))) else "sent"
+            # Part-sent counts as sent (the reason shows underneath), so nobody resends to everyone.
+            status = "failed" if not delivered and (results.get("error") or results["email_failed"] or results["sms_failed"]) else "sent"
         except Exception as e:  # noqa: BLE001
             logger.exception("Campaign failed")
             results["error"] = str(e)[:300]

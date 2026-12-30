@@ -8,6 +8,8 @@ import html
 import json
 import logging
 import os
+import time
+import urllib.error
 import urllib.request
 
 logger = logging.getLogger(__name__)
@@ -451,7 +453,8 @@ def unsubscribe_links(token: str) -> tuple:
             f"{cfg['api']}/api/unsubscribe/one-click?t={token}")
 
 
-def _post_batch(batch: list, key: str) -> int:
+def _post_batch(batch: list, key: str) -> tuple:
+    """Returns (status, message). Status 0 means we never got an answer."""
     req = urllib.request.Request(
         RESEND_URL + "/batch",
         data=json.dumps(batch).encode(),
@@ -460,10 +463,41 @@ def _post_batch(batch: list, key: str) -> int:
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return len(batch) if 200 <= r.status < 300 else 0
+            return r.status, ""
+    except urllib.error.HTTPError as e:
+        try:
+            message = json.loads(e.read().decode()).get("message", "")
+        except Exception:  # noqa: BLE001
+            message = ""
+        logger.error("Batch email refused: %s %s", e.code, message)
+        return e.code, message
     except Exception as e:  # noqa: BLE001
         logger.error("Batch email failed: %s", e)
-        return 0
+        return 0, ""
+
+
+def _send_group(group: list, key: str, pause: float = 0.6) -> tuple:
+    """Resend refuses a whole batch over one bad address, so a refused batch is split in half
+    until the bad address is on its own. Everyone else still gets the email.
+    Only a refusal (400/422) is retried: it means nothing was sent, so no one gets two.
+    Returns (sent, refused addresses, reason to stop)."""
+    status, message = _post_batch(group, key)
+    if 200 <= status < 300:
+        return len(group), [], ""
+    if status in (400, 422):
+        if len(group) == 1:
+            return 0, [group[0]["to"][0]], ""
+        mid = len(group) // 2
+        time.sleep(pause)
+        sent, bad, stop = _send_group(group[:mid], key, pause)
+        if stop:
+            return sent, bad, stop
+        time.sleep(pause)
+        more, bad2, stop = _send_group(group[mid:], key, pause)
+        return sent + more, bad + bad2, stop
+    if status == 429:
+        return 0, [], "Resend's sending limit was reached (100 emails a day on the free plan)."
+    return 0, [], f"Resend didn't accept the send{': ' + message if message else '. Try again in a few minutes'}."
 
 
 async def send_campaign(c: dict, products: list, recipients: list) -> dict:
@@ -471,23 +505,31 @@ async def send_campaign(c: dict, products: list, recipients: list) -> dict:
     cfg = _cfg()
     if not cfg["key"]:
         return {"sent": 0, "failed": len(recipients), "error": "Email isn't connected (RESEND_API_KEY missing)."}
-    sent = failed = 0
+    sent, refused, stop = 0, [], ""
     for i in range(0, len(recipients), 100):
         batch = []
         for r in recipients[i:i + 100]:
             page, one_click = unsubscribe_links(r["token"])
-            batch.append({
+            item = {
                 "from": cfg["sender"], "to": [r["email"]], "subject": c.get("subject") or c.get("headline"),
-                "html": campaign_html(c, products, page), "reply_to": cfg["owner"] or None,
+                "html": campaign_html(c, products, page),
                 "headers": {"List-Unsubscribe": f"<{one_click}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
-            })
-            if not batch[-1]["reply_to"]:
-                batch[-1].pop("reply_to")
-        ok = await asyncio.to_thread(_post_batch, batch, cfg["key"])
+            }
+            if cfg["owner"]:
+                item["reply_to"] = cfg["owner"]
+            batch.append(item)
+        ok, bad, stop = await asyncio.to_thread(_send_group, batch, cfg["key"])
         sent += ok
-        failed += len(batch) - ok
+        refused += bad
+        if stop:
+            break
         await asyncio.sleep(0.6)
-    return {"sent": sent, "failed": failed}
+    out = {"sent": sent, "failed": len(recipients) - sent, "refused": refused}
+    if stop:
+        out["error"] = stop
+    elif refused and not sent:
+        out["error"] = "Resend refused every address in this send."
+    return out
 
 
 # ---------- Studio sign-in alerts ----------
